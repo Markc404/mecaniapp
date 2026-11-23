@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Identidad visual de MecaniApp: colores y tipografía reutilizables */
+@theme {
+  --color-brand-900: #0b2a37;
+  --color-brand-700: #0f3b4c; /* azul petróleo: color principal */
+  --color-brand-500: #1f6a85;
+  --color-brand-100: #e0eef3;
+  --color-action-500: #f97316; /* naranja: botones de acción */
+  --color-action-600: #ea580c;
+  --color-ok-500: #16a34a;    /* verde: confirmaciones */
+  --color-danger-500: #dc2626; /* rojo: alertas y cancelaciones */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
