@@ -1,12 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import ProtectedRoute, { roleHome } from './components/ProtectedRoute'
-import { AppProvider, useApp } from './context/AppContext'
+import LoadingScreen from './components/LoadingScreen'
+import ProtectedRoute, { COMPLETE_PROFILE_PATH, homeFor } from './components/ProtectedRoute'
+import { AppProvider } from './context/AppContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminMechanics from './pages/admin/AdminMechanics'
 import AdminRates from './pages/admin/AdminRates'
 import AdminReviews from './pages/admin/AdminReviews'
+import CompleteProfile from './pages/auth/CompleteProfile'
 import Login from './pages/auth/Login'
+import Register from './pages/auth/Register'
 import ClientHome from './pages/client/ClientHome'
 import ClientLayout from './pages/client/ClientLayout'
 import History from './pages/client/History'
@@ -17,19 +21,23 @@ import MechanicLayout from './pages/mechanic/MechanicLayout'
 import MechanicProfile from './pages/mechanic/MechanicProfile'
 import MechanicRequestDetail from './pages/mechanic/MechanicRequestDetail'
 
-// Redirige la raíz "/" según si hay sesión y qué rol tiene.
+// Redirige la raíz "/" según si hay sesión y qué rol tiene (el rol del perfil en la base).
 function RootRedirect() {
-  const { session } = useApp()
-  return <Navigate to={session ? roleHome[session.role] : '/login'} replace />
+  const { profile, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return <Navigate to={profile ? homeFor(profile) : '/login'} replace />
 }
 
 export default function App() {
   return (
+    <AuthProvider>
     <AppProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/registro" element={<Register />} />
+          <Route path={COMPLETE_PROFILE_PATH} element={<CompleteProfile />} />
 
           <Route element={<ProtectedRoute role="client" />}>
             <Route path="/cliente" element={<ClientLayout />}>
@@ -61,5 +69,6 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </AppProvider>
+    </AuthProvider>
   )
 }

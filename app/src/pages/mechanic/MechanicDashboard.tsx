@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 import { MECHANIC_SEARCH_RADIUS_KM } from '../../data/mockData'
 import { calculateDistanceKm } from '../../utils/distance'
 
 export default function MechanicDashboard() {
-  const { session, requests, rejectedIds, mechanicAvailable, setMechanicAvailable, mechanicRating, serviceCategories, currentMechanic } = useApp()
+  const { requests, rejectedIds, mechanicAvailable, setMechanicAvailable, mechanicRating, serviceCategories, currentMechanic } = useApp()
+  const { profile } = useAuth()
   const me = currentMechanic
 
   // Trabajos de este mecánico
@@ -37,7 +39,7 @@ export default function MechanicDashboard() {
     <>
       <section className="flex items-center justify-between rounded-3xl bg-white p-5 shadow-sm">
         <div>
-          <p className="text-lg font-bold text-brand-700">Hola, {session?.name}</p>
+          <p className="text-lg font-bold text-brand-700">Hola, {profile?.fullName}</p>
           <p className={`text-sm font-semibold ${mechanicAvailable ? 'text-ok-500' : 'text-slate-500'}`}>
             {mechanicAvailable ? 'Disponible: recibes solicitudes' : 'No disponible'}
           </p>

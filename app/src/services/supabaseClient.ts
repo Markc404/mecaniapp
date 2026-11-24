@@ -9,4 +9,16 @@ if (!supabaseUrl || !supabaseKey) {
   throw new Error('Faltan las variables de Supabase. Revisa el archivo .env.local')
 }
 
+// Si el inicio con Google falla, Supabase vuelve a la app con "error=..." en la dirección.
+// Hay que leerlo AHORA, antes de crear el cliente, porque el cliente limpia la dirección al iniciar.
+function readOAuthErrorFromUrl(): string | null {
+  const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search)
+  const code = params.get('error')
+  if (!code) return null
+  console.error('Error de inicio con Google:', code, params.get('error_description'))
+  return code
+}
+
+export const initialOAuthError = readOAuthErrorFromUrl()
+
 export const supabase = createClient(supabaseUrl, supabaseKey)

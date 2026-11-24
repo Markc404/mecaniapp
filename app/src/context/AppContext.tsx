@@ -1,15 +1,11 @@
 // Estado global de la app (en memoria). En la Fase 4 se reemplaza por Supabase.
 // Si recargas la página, estos datos se pierden: es normal en esta fase.
+// La sesión del usuario YA NO vive aquí: ahora es real y está en AuthContext.tsx.
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { categories as seedCategories, mechanics as seedMechanics } from '../data/mockData'
 import type {
-  CategoryId, Mechanic, Rating, RequestStatus, ServiceCategory, ServiceRequest, UserRole, Vehicle,
+  CategoryId, Mechanic, Rating, RequestStatus, ServiceCategory, ServiceRequest, Vehicle,
 } from '../types'
-
-interface Session {
-  role: UserRole
-  name: string
-}
 
 export interface NewRequestData {
   categoryId: CategoryId
@@ -21,9 +17,6 @@ export interface NewRequestData {
 }
 
 interface AppContextValue {
-  session: Session | null
-  login: (role: UserRole, name: string) => void
-  logout: () => void
   vehicles: Vehicle[]
   addVehicle: (vehicle: Omit<Vehicle, 'id'>) => Vehicle
   requests: ServiceRequest[]
@@ -54,7 +47,6 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [requests, setRequests] = useState<ServiceRequest[]>([])
   const [serviceCategories, setServiceCategories] = useState<ServiceCategory[]>(seedCategories)
@@ -63,9 +55,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [rejectedIds, setRejectedIds] = useState<string[]>([])
   const [ratings, setRatings] = useState<Rating[]>([])
   const [commissionPercent, setCommissionPercent] = useState(10)
-
-  const login = (role: UserRole, name: string) => setSession({ role, name })
-  const logout = () => setSession(null)
 
   const addVehicle = (vehicle: Omit<Vehicle, 'id'>): Vehicle => {
     const newVehicle: Vehicle = { ...vehicle, id: crypto.randomUUID() }
@@ -134,7 +123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider
       value={{
-        session, login, logout, vehicles, addVehicle, requests, createRequest, updateRequestStatus,
+        vehicles, addVehicle, requests, createRequest, updateRequestStatus,
         serviceCategories, updateCategoryPrice,
         mechanicsList, currentMechanic: mechanicsList[0], toggleMechanicVerified,
         mechanicAvailable, setMechanicAvailable, rejectedIds, rejectRequest, acceptRequest,

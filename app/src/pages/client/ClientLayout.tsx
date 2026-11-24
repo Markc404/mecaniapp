@@ -1,7 +1,7 @@
 import { History, Home, LogOut } from 'lucide-react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import BottomNav, { type NavItem } from '../../components/BottomNav'
-import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 
 const navItems: NavItem[] = [
   { to: '/cliente', label: 'Inicio', Icon: Home, end: true },
@@ -9,7 +9,7 @@ const navItems: NavItem[] = [
 ]
 
 export default function ClientLayout() {
-  const { logout } = useApp()
+  const { signOut } = useAuth()
   const navigate = useNavigate()
 
   return (
@@ -18,9 +18,9 @@ export default function ClientLayout() {
         <span className="text-xl font-extrabold">MecaniApp</span>
         <button
           aria-label="Cerrar sesión"
-          onClick={() => {
-            logout()
-            navigate('/login')
+          onClick={async () => {
+            await signOut() // cierra la sesión en Supabase y borra el token del navegador
+            navigate('/login', { replace: true })
           }}
         >
           <LogOut size={22} />

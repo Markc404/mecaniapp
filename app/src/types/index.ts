@@ -2,6 +2,17 @@
 
 export type UserRole = 'client' | 'mechanic' | 'admin'
 
+// Perfil del usuario, tal como está guardado en la tabla "profiles" de Supabase.
+// El rol SIEMPRE se lee de aquí (la base de datos), nunca de lo que se elige en pantalla.
+export interface Profile {
+  id: string
+  fullName: string
+  phone: string
+  role: UserRole
+  // false = entró con Google y todavía no eligió rol ni escribió su celular.
+  onboarded: boolean
+}
+
 export type CategoryId = 'tire' | 'battery'
 
 export type RequestStatus =

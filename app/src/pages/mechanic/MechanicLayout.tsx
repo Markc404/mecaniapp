@@ -1,7 +1,7 @@
 import { LogOut, User, Wrench } from 'lucide-react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import BottomNav, { type NavItem } from '../../components/BottomNav'
-import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 
 const navItems: NavItem[] = [
   { to: '/mecanico', label: 'Panel', Icon: Wrench, end: true },
@@ -9,14 +9,14 @@ const navItems: NavItem[] = [
 ]
 
 export default function MechanicLayout() {
-  const { logout } = useApp()
+  const { signOut } = useAuth()
   const navigate = useNavigate()
 
   return (
     <div className="mx-auto max-w-md">
       <header className="flex items-center justify-between bg-brand-900 px-5 py-4 text-white">
         <span className="text-xl font-extrabold">MecaniApp <span className="text-action-500">Pro</span></span>
-        <button aria-label="Cerrar sesión" onClick={() => { logout(); navigate('/login') }}>
+        <button aria-label="Cerrar sesión" onClick={async () => { await signOut(); navigate('/login', { replace: true }) }}>
           <LogOut size={22} />
         </button>
       </header>

@@ -1,6 +1,6 @@
 import { BarChart3, LogOut, Star, Tag, Users } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 
 const links = [
   { to: '/admin', label: 'Resumen', Icon: BarChart3, end: true },
@@ -10,7 +10,7 @@ const links = [
 ]
 
 export default function AdminLayout() {
-  const { logout, session } = useApp()
+  const { signOut, profile } = useAuth()
   const navigate = useNavigate()
 
   return (
@@ -21,8 +21,8 @@ export default function AdminLayout() {
             MecaniApp <span className="text-action-500">Admin</span>
           </span>
           <div className="flex items-center gap-4">
-            <span className="hidden text-sm sm:inline">{session?.name}</span>
-            <button aria-label="Cerrar sesión" onClick={() => { logout(); navigate('/login') }}>
+            <span className="hidden text-sm sm:inline">{profile?.fullName}</span>
+            <button aria-label="Cerrar sesión" onClick={async () => { await signOut(); navigate('/login', { replace: true }) }}>
               <LogOut size={22} />
             </button>
           </div>

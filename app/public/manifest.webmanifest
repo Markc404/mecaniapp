@@ -1,0 +1,19 @@
+{
+  "name": "MecaniApp: auxilio mecánico donde estés",
+  "short_name": "MecaniApp",
+  "description": "Pide un mecánico cercano para cambiar tu llanta o pasar corriente a tu batería.",
+  "lang": "es-BO",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f3b4c",
+  "categories": ["auto & vehicles", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

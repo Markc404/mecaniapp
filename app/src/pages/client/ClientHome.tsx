@@ -3,15 +3,17 @@ import Button from '../../components/Button'
 import RequestListItem from '../../components/RequestListItem'
 import ServiceCard from '../../components/ServiceCard'
 import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 
 export default function ClientHome() {
-  const { session, requests, serviceCategories } = useApp()
+  const { requests, serviceCategories } = useApp()
+  const { profile } = useAuth()
   const navigate = useNavigate()
 
   return (
     <>
       <section>
-        <h1 className="text-2xl font-extrabold text-brand-700">Hola, {session?.name}</h1>
+        <h1 className="text-2xl font-extrabold text-brand-700">Hola, {profile?.fullName}</h1>
         <p className="text-slate-600">¿Tu vehículo necesita ayuda?</p>
       </section>
 

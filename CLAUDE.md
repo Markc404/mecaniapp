@@ -35,8 +35,24 @@ negociados tipo inDrive, IA.
 - **Fases 2 y 3 (interfaz, rutas, formularios, estados):** cerradas. Los 3 roles funcionan con
   datos en memoria (se pierden al recargar; es lo esperado en esta etapa).
 - **Fase 4 (base de datos):** el esquema y la seguridad ya están aplicados en Supabase mediante
-  migraciones. **Pendiente: conectar la aplicación a Supabase** (hoy usa `src/context/AppContext.tsx`
-  con estado en memoria).
+  migraciones.
+  - **Parte 1, autenticación real: hecha** (rama `fase4/auth-supabase`). Registro, login, sesión
+    persistente y cierre de sesión con Supabase Auth, en `src/context/AuthContext.tsx`. El rol se lee
+    de `profiles`. Errores traducidos en `src/services/authErrors.ts`.
+  - **Google + correo:** botón "Continuar con Google" arriba y correo debajo (se mantiene para la
+    demo con varias cuentas). Tras el primer ingreso con Google, `/completar-perfil` pide rol y
+    celular UNA vez mediante `complete_profile` (nunca admin). `profiles.onboarded = false` hasta
+    entonces. **Google ya funciona** (configurado en Google Cloud y Supabase; Site URL
+    `http://localhost:5173`, Redirect URL `http://localhost:5173/**`).
+    Supabase **vincula automáticamente** Google con una cuenta de correo ya existente del mismo
+    correo (una persona, dos formas de entrar; no se crea perfil nuevo). Por eso, para probar
+    "Completa tu perfil" hace falta un Gmail que nunca se registró con correo.
+    `/completar-perfil` **probado** con una cuenta de Google nueva (David → mecánico).
+  - Google Cloud: proyecto `mecaniapp`, cliente OAuth tipo **Aplicación web**. La app queda en
+    estado **"Prueba"**: solo entran los correos agregados en Público → Usuarios de prueba (máx. 100).
+    Publicarla exige dominio propio, página de inicio y política de privacidad (Fase 11).
+  - **Pendiente, parte 2:** solicitudes, vehículos, categorías y mecánicos siguen en memoria en
+    `src/context/AppContext.tsx` (los comparten todos los usuarios; `currentMechanic` es de demo).
 - Fases 5 a 11: pendientes.
 
 ## Tecnologías
@@ -57,7 +73,7 @@ mecaniapp/
     src/components/     Button, ServiceCard, StatusBadge, MapPicker, LocationMap,
                         RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute
     src/pages/          auth/ client/ mechanic/ admin/
-    src/context/        AppContext.tsx  <- estado global, aún en memoria
+    src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (datos, aún en memoria)
     src/services/       supabaseClient.ts
     src/types/          index.ts
     src/utils/          distance.ts
@@ -66,7 +82,11 @@ mecaniapp/
   supabase/
     01_schema.sql, 02_security.sql           versión legible, para la documentación
     01_schema_supabase.sql, 02_*_supabase.sql versión en un solo bloque (no se usó)
-    migrations/                               lo que realmente se aplicó
+    migrations/                               lo que realmente se aplicó:
+                                              000100 esquema, 000200 seguridad,
+                                              000300 permisos de tabla (GRANT) para la API,
+                                              000400 Google: profiles.onboarded + complete_profile
+    pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
 ```
@@ -105,17 +125,46 @@ Si se cambia el SQL, volver a ejecutarlas.
 - **El editor SQL de Supabase del panel tiene un analizador limitado:** rechaza `text[]`, varias
   sentencias en una ejecución y los bloques `DO`. Por eso el SQL se aplica con
   `npx supabase db push --remote`, no pegándolo en el editor.
+- **Los proyectos nuevos de Supabase no dan permisos de tabla a `anon` ni a `authenticated`.**
+  Sin `GRANT` explícito, toda consulta desde la app da `401` / `42501 permission denied`, aunque
+  RLS esté bien. Lo resuelve la migración `000300_permisos_api.sql`. **Cada tabla nueva necesita su
+  propio `GRANT`** en la migración que la crea. `anon` no recibe nada a propósito (todo requiere login).
+- **Las 31 pruebas de Python no corren en esta PC** (Windows, Python 3.15: no existe `pgserver`).
+  Alternativa usada: probar contra Supabase dentro de `begin;` SIN `commit` (todo se deshace al
+  cerrar la conexión), como `pruebas_google_onboarding.sql`. Verificar después que no quedó nada.
+- Las 31 pruebas no detectan permisos faltantes: `stubs.sql` concede todo por defecto (más
+  permisivo que Supabase real). `runner.py` usa rutas de Linux; no corre tal cual en Windows.
+- **CLI de Supabase v3:** sin `--remote`, `db push` y `db query` apuntan a una base local en Docker
+  (no instalado → `ECONNREFUSED 127.0.0.1:54322`). Usar siempre `--remote`. Para consultas,
+  `npx supabase db query --remote --read-only -f archivo.sql` (con SQL largo en la línea de
+  comandos se queda colgado).
 - El login es con **correo y contraseña**, no con SMS (requiere un proveedor de pago). El celular
   se guarda como dato del perfil.
-- La confirmación por correo está desactivada en Supabase mientras se desarrolla.
-- `app/src/pages/admin/AdminHome.tsx` y `app/src/pages/mechanic/MechanicHome.tsx` quedaron sin uso;
-  se pueden borrar.
+- En Supabase (Authentication → Sign In / Providers → Email): **"Enable Email provider" encendido**
+  y **"Confirm email" apagado**. Con la confirmación encendida, el correo gratuito de Supabase solo
+  envía unos pocos por hora (`over_email_send_rate_limit`). Si se apaga el proveedor entero, el
+  registro falla con `email_provider_disabled`. Comprobar con
+  `GET https://prpumxvdcgnqwycsrftt.supabase.co/auth/v1/settings` (`external.email` = true y
+  `mailer_autoconfirm` = true).
+- Para ver el error real de Auth: `npx supabase logs --remote --service auth --since 1h --output-format json`.
 - Verificar siempre con `npm run build` antes de dar algo por terminado.
 
 ## Lo que sigue
 
-1. Conectar la aplicación a Supabase: registro e inicio de sesión reales, y reemplazar el estado
-   en memoria de `AppContext.tsx` por consultas a la base.
+0. **PWA: hecha** (sin librerías): `public/manifest.webmanifest`, `public/sw.js` (guarda la app,
+   NUNCA datos de Supabase ni mapas), íconos en `public/icons/` (SVG fuente + PNG 192/512/maskable/
+   apple), registro del service worker en `src/main.tsx` **solo en producción** (`npm run build` +
+   `npm run preview`; con `npm run dev` no se registra). Al cambiar `sw.js`, subir `CACHE` (v1→v2).
+   El navegador integrado de Claude no admite service workers: verificar en Chrome (F12 →
+   Application). **Siguiente:** publicar en internet con HTTPS (Vercel o Netlify, gratis) para
+   instalarla en el celular; agregar esa URL en Google Cloud (orígenes) y en Supabase (Redirect URLs).
+   **Play Store queda para DESPUÉS de la defensa**, envolviendo esta misma app con Capacitor
+   (no reescribir en Expo/Flutter). Motivos: cuenta de desarrollador de 25 USD con tarjeta y,
+   para cuentas personales nuevas, prueba cerrada con 12 testers durante 14 días antes de publicar.
+   Ojo: Google bloquea OAuth dentro de un WebView; en Capacitor habrá que abrir el navegador
+   del sistema o usar el plugin nativo de Google, y agregar un cliente OAuth "Android".
+1. Reemplazar el estado en memoria de `AppContext.tsx` por consultas a la base (vehículos,
+   solicitudes, categorías, mecánicos). El login real ya está hecho.
 2. Subir las fotos de la avería a Supabase Storage.
 3. Tiempo real: el cliente ve el cambio de estado sin recargar (`service_requests` ya está en
    la publicación de Realtime).

@@ -2,16 +2,18 @@ import { BadgeCheck, Clock } from 'lucide-react'
 import RatingStars from '../../components/RatingStars'
 import ReviewList from '../../components/ReviewList'
 import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 
 export default function MechanicProfile() {
-  const { session, currentMechanic: me, serviceCategories, mechanicRating, mechanicReviews } = useApp()
+  const { currentMechanic: me, serviceCategories, mechanicRating, mechanicReviews } = useApp()
+  const { profile } = useAuth()
   const { average, count } = mechanicRating(me.id)
 
   return (
     <>
       <h1 className="text-2xl font-extrabold text-brand-700">Mi perfil</h1>
       <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
-        <p className="text-lg font-bold">{session?.name}</p>
+        <p className="text-lg font-bold">{profile?.fullName}</p>
         <p className={`flex items-center gap-2 font-semibold ${me.isVerified ? 'text-ok-500' : 'text-amber-600'}`}>
           {me.isVerified ? <BadgeCheck size={20} /> : <Clock size={20} />}
           {me.isVerified ? 'Verificado' : 'Verificación pendiente'}
