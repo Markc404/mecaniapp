@@ -2,9 +2,12 @@
 // todas las solicitudes, los mecánicos pendientes de verificación y la comisión guardada.
 // "Facturado" y "Comisión" son ESTIMADOS: el MVP no cobra pagos, solo suma las tarifas sugeridas
 // de los servicios completados.
+// Tiempo real: el admin ve TODAS las solicitudes (RLS), así que le llega el aviso de cada cambio.
+import LiveBadge from '../../components/LiveBadge'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
+import { useLiveRequests } from '../../hooks/useLiveRequests'
 import { fetchAllMechanics, fetchAllRequests, fetchCommissionPercent } from '../../services/admin'
 
 export default function AdminDashboard() {
@@ -12,6 +15,7 @@ export default function AdminDashboard() {
   const requestsQuery = useAsyncData(fetchAllRequests, [])
   const mechanicsQuery = useAsyncData(fetchAllMechanics, [])
   const commissionQuery = useAsyncData(fetchCommissionPercent, [])
+  const live = useLiveRequests({ key: 'resumen-admin', enabled: true, onChange: requestsQuery.reload })
 
   if (requestsQuery.loading || mechanicsQuery.loading || commissionQuery.loading) {
     return <p className="text-slate-500">Cargando…</p>
@@ -42,7 +46,10 @@ export default function AdminDashboard() {
 
   return (
     <>
-      <h1 className="text-2xl font-extrabold text-brand-700">Resumen de la plataforma</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold text-brand-700">Resumen de la plataforma</h1>
+        <LiveBadge live={live} />
+      </div>
 
       {pendingMechanics > 0 && (
         <p className="rounded-2xl bg-amber-50 p-4 font-semibold text-amber-800">

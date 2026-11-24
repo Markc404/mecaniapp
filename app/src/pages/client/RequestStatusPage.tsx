@@ -2,22 +2,22 @@
 //   - la solicitud (RLS: solo si es tuya),
 //   - el mecánico asignado (nombre, celular y promedio calculado en la base),
 //   - la calificación, si ya calificaste.
-// Mientras la solicitud está activa, la pantalla vuelve a consultar la base cada 15 segundos.
-// (En un módulo posterior se reemplaza por "tiempo real": aviso instantáneo de Supabase.)
+// Mientras la solicitud está activa, Supabase Realtime avisa AL INSTANTE cada cambio de estado
+// (hook useLiveRequests); como respaldo, se vuelve a consultar cada 60 s.
 import { CheckCircle2, Circle, MessageCircle, Phone } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Button from '../../components/Button'
+import LiveBadge from '../../components/LiveBadge'
 import RatingStars from '../../components/RatingStars'
 import RequestPhoto from '../../components/RequestPhoto'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
+import { useLiveRequests } from '../../hooks/useLiveRequests'
 import { fetchAssignedMechanic, phoneLinks } from '../../services/mechanics'
 import { cancelRequest, fetchRating, fetchRequest, rateRequest } from '../../services/requests'
 import type { Rating, RequestStatus } from '../../types'
-
-const REFRESH_MS = 15_000
 
 // Orden normal de una solicitud (el estado "cancelado" queda fuera del flujo).
 const flow: RequestStatus[] = ['searching', 'assigned', 'on_the_way', 'arrived', 'in_service', 'completed']
@@ -53,13 +53,13 @@ export default function RequestStatusPage() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Volver a consultar cada 15 s mientras la solicitud siga activa.
-  const reloadRequest = requestQuery.reload
-  useEffect(() => {
-    if (!request || isFinished) return
-    const timer = setInterval(reloadRequest, REFRESH_MS)
-    return () => clearInterval(timer) // al salir de la pantalla, dejar de consultar
-  }, [request, isFinished, reloadRequest])
+  // Tiempo real: escuchar SOLO esta solicitud mientras siga activa. Al terminar, se deja de escuchar.
+  const live = useLiveRequests({
+    key: 'estado-cliente',
+    filter: `id=eq.${id}`,
+    enabled: request !== null && !isFinished,
+    onChange: requestQuery.reload,
+  })
 
   if (requestQuery.loading) return <p className="text-slate-500">Cargando…</p>
   if (requestQuery.error) return <p className="font-semibold text-danger-500">{requestQuery.error}</p>
@@ -107,7 +107,10 @@ export default function RequestStatusPage() {
     <>
       <section className="space-y-2">
         <h1 className="text-2xl font-extrabold text-brand-700">{category?.name}</h1>
-        <StatusBadge status={request.status} />
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge status={request.status} />
+          {!isFinished && <LiveBadge live={live} />}
+        </div>
         {/* El precio lo fijó el servidor al crear la solicitud (trigger prepare_new_request). */}
         <p className="text-slate-600">Tarifa sugerida: Bs {request.estimatedPrice}</p>
       </section>
@@ -129,8 +132,8 @@ export default function RequestStatusPage() {
 
       {request.status === 'searching' && (
         <p className="rounded-2xl bg-brand-100 p-4 text-sm text-brand-700">
-          Estamos avisando a los mecánicos verificados y disponibles cerca de ti. Esta pantalla se
-          actualiza sola cada 15 segundos.
+          Estamos avisando a los mecánicos verificados y disponibles cerca de ti. Cuando uno acepte,
+          lo verás aquí al instante.
         </p>
       )}
 

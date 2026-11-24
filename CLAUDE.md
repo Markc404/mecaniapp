@@ -57,7 +57,7 @@ negociados tipo inDrive, IA.
       `AppContext`), vehículos, crear solicitud, inicio, historial, estado, cancelar y calificar
       leen/guardan en Supabase vía `src/services/` (`categories`, `vehicles`, `requests`,
       `mechanics`, `dbErrors`) y el hook `src/hooks/useAsyncData.ts`. El estado se refresca cada
-      15 s (sondeo) hasta que llegue Tiempo real.
+      vez que llega un aviso de Tiempo real (ver abajo).
       Pruebas: `supabase/pruebas_cliente.sql` (11, sin COMMIT).
     - **2B Mecánico: hecho y probado por el Sr. Mark en la app (2026-11-24)** de buscar a completado; falta confirmar calificación y perfil. Disponible (switch), ubicación (punto
       fijo marcado con GPS o en el mapa, `MechanicLocation.tsx`; NO es seguimiento continuo),
@@ -65,7 +65,7 @@ negociados tipo inDrive, IA.
       cliente tras aceptar, perfil con promedio y comentarios. Servicios nuevos: `mechanicDetails`,
       `profiles`, y funciones de mecánico al final de `requests.ts`; `fetchVehicle` en `vehicles.ts`.
       "Rechazar" NO toca la base: solo oculta la solicitud en ese navegador
-      (`src/utils/rejectedRequests.ts`, localStorage). Sondeo cada 15 s.
+      (`src/utils/rejectedRequests.ts`, localStorage). Se actualiza con Tiempo real.
       Ojo: la regla de 10 km NO está en RLS, solo en el frontend (`MECHANIC_SEARCH_RADIUS_KM`);
       RLS filtra estado, verificado, disponible y especialidad. Tampoco la base impide que un
       mecánico acepte 2 trabajos a la vez (solo la pantalla lo evita).
@@ -90,6 +90,14 @@ negociados tipo inDrive, IA.
     muestra con enlace firmado de 1 h (`components/RequestPhoto.tsx`). Pruebas:
     `supabase/pruebas_fotos.sql` (12, sin COMMIT). Supabase prohíbe DELETE directo en
     `storage.objects` por SQL (`storage.protect_delete`): borrar archivos solo por la API.
+  - **Tiempo real: hecho y probado por el Sr. Mark en la app (2026-11-24).** Hook `src/hooks/useLiveRequests.ts`:
+    se suscribe a `postgres_changes` de `service_requests` (Supabase Realtime respeta RLS: a cada
+    usuario solo le llegan avisos de las filas que puede ver) y, al recibir uno, vuelve a leer los
+    datos. Respaldo: consulta cada 60 s. Usado en: estado (cliente, filtro `id=eq.<id>`), inicio del
+    cliente, panel y detalle del mecánico, resumen del admin. `components/LiveBadge.tsx` muestra
+    "En vivo" SOLO si el canal está `SUBSCRIBED`. **Límite conocido:** cuando una fila deja de ser
+    visible (otro mecánico tomó la solicitud), Realtime no avisa a quien la perdió: la lista se
+    corrige con el respaldo de 60 s, y si intenta aceptar, `accept_request` devuelve false.
   - **Cuentas de prueba:** MarkoStart = **admin** (cuenta del Sr. Mark) · "mark tenory" = cliente
     (Google, agregado como usuario de prueba en Google Cloud) · David = mecánico verificado ·
     antonio Tenorio = mecánico sin verificar. Las pruebas SQL usan "el primer cliente" y los
@@ -218,7 +226,6 @@ Si se cambia el SQL, volver a ejecutarlas.
    del sistema o usar el plugin nativo de Google, y agregar un cliente OAuth "Android".
 1. ~~Reemplazar el estado en memoria por consultas a la base~~: **hecho** (módulos 2A, 2B, 2C).
 2. ~~Subir las fotos de la avería a Supabase Storage~~: **hecho y probado**.
-3. Tiempo real: el cliente ve el cambio de estado sin recargar (`service_requests` ya está en
-   la publicación de Realtime).
+3. ~~Tiempo real~~: **hecho y probado**. Siguiente: publicar con HTTPS (punto 0).
 4. Fase 9: pruebas. Fase 10: propuesta de IA (clasificar la avería a partir de la descripción y
    analizar los comentarios de las calificaciones). Fase 11: documentación y defensa.

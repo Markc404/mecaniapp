@@ -5,6 +5,7 @@ import ServiceCard from '../../components/ServiceCard'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
+import { useLiveRequests } from '../../hooks/useLiveRequests'
 import { fetchMyRequests } from '../../services/requests'
 
 export default function ClientHome() {
@@ -13,6 +14,8 @@ export default function ClientHome() {
   const navigate = useNavigate()
   // Solicitudes reales del cliente, leídas de Supabase (RLS: solo las suyas).
   const requests = useAsyncData(fetchMyRequests, [])
+  // Tiempo real: si cambia alguna de mis solicitudes (RLS: solo me llegan las mías), se actualiza la lista.
+  useLiveRequests({ key: 'inicio-cliente', enabled: true, onChange: requests.reload })
 
   return (
     <>

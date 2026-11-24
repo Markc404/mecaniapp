@@ -3,22 +3,23 @@
 //   - sus trabajos (en curso y completados) y su calificación promedio
 //   - las solicitudes que buscan mecánico (RLS ya filtra estado, verificado, disponible y especialidad)
 // La pantalla agrega la última condición: a 10 km o menos (fórmula de Haversine).
-// Se vuelve a consultar la base cada 15 segundos (sondeo) hasta que llegue "tiempo real".
-import { useEffect, useState } from 'react'
+// Tiempo real: cuando llega una solicitud nueva (o cambia una suya), Supabase avisa al instante y la
+// lista se vuelve a leer. Respaldo: cada 60 s (por ejemplo, para quitar las que tomó otro mecánico).
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import LiveBadge from '../../components/LiveBadge'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { MECHANIC_SEARCH_RADIUS_KM } from '../../data/constants'
 import { useAsyncData } from '../../hooks/useAsyncData'
+import { useLiveRequests } from '../../hooks/useLiveRequests'
 import { setAvailability, fetchMechanicStatus } from '../../services/mechanicDetails'
 import { fetchAssignedMechanic } from '../../services/mechanics'
 import { fetchMechanicJobs, fetchOpenRequests } from '../../services/requests'
 import { calculateDistanceKm } from '../../utils/distance'
 import { getRejectedIds } from '../../utils/rejectedRequests'
 import MechanicLocation from './MechanicLocation'
-
-const REFRESH_MS = 15_000
 
 export default function MechanicDashboard() {
   const { profile } = useAuth()
@@ -33,16 +34,18 @@ export default function MechanicDashboard() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Sondeo: cada 15 s volver a pedir las solicitudes abiertas y mis trabajos.
+  // Tiempo real: cualquier cambio en una solicitud que yo pueda ver (RLS) -> volver a leer la lista
+  // de solicitudes abiertas y mis trabajos. Sin filtro: la base decide qué avisos me llegan.
   const reloadOpen = openQuery.reload
   const reloadJobs = jobsQuery.reload
-  useEffect(() => {
-    const timer = setInterval(() => {
+  const live = useLiveRequests({
+    key: 'panel-mecanico',
+    enabled: true,
+    onChange: () => {
       reloadOpen()
       reloadJobs()
-    }, REFRESH_MS)
-    return () => clearInterval(timer)
-  }, [reloadOpen, reloadJobs])
+    },
+  })
 
   if (statusQuery.loading || jobsQuery.loading) return <p className="text-slate-500">Cargando…</p>
   const loadError = statusQuery.error ?? jobsQuery.error
@@ -96,7 +99,7 @@ export default function MechanicDashboard() {
   } else if (openQuery.error) {
     emptyReason = openQuery.error
   } else if (nearby.length === 0) {
-    emptyReason = `No hay solicitudes por ahora a ${MECHANIC_SEARCH_RADIUS_KM} km o menos de tu ubicación. Se revisa cada 15 segundos.`
+    emptyReason = `No hay solicitudes por ahora a ${MECHANIC_SEARCH_RADIUS_KM} km o menos de tu ubicación. Te avisaremos aquí apenas llegue una.`
   }
 
   return (
@@ -156,7 +159,10 @@ export default function MechanicDashboard() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">Solicitudes cercanas</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">Solicitudes cercanas</h2>
+          <LiveBadge live={live} />
+        </div>
         {emptyReason ? (
           <p className="text-sm text-slate-500">{emptyReason}</p>
         ) : (

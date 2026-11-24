@@ -15,7 +15,7 @@ interface LocationMapProps {
 function FitPoints({ client, mechanic }: LocationMapProps) {
   const map = useMap()
   // Se usan los números (no los objetos) para que el mapa solo se reencuadre si un punto se mueve,
-  // y no cada vez que la pantalla se actualiza (cada 15 s).
+  // y no cada vez que la pantalla se vuelve a dibujar (por ejemplo, al llegar un aviso en vivo).
   const { lat, lng } = client
   const mLat = mechanic?.lat
   const mLng = mechanic?.lng
