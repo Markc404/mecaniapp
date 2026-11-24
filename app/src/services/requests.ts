@@ -38,7 +38,7 @@ export function toRequest(row: RequestRow): ServiceRequest {
     categoryId: row.category_id as CategoryId,
     vehicleId: row.vehicle_id,
     description: row.description,
-    photoUrl: row.photo_url,
+    photoPath: row.photo_url, // la columna se llama photo_url, pero guarda la ruta en Storage
     lat: row.lat,
     lng: row.lng,
     status: row.status as RequestStatus,
@@ -70,6 +70,7 @@ export interface NewRequestData {
   description: string
   lat: number
   lng: number
+  photoPath: string | null // ruta de la foto ya subida a Storage, o null si no hay foto
 }
 
 export async function createRequest(clientId: string, input: NewRequestData): Promise<string> {
@@ -82,6 +83,8 @@ export async function createRequest(clientId: string, input: NewRequestData): Pr
       description: input.description,
       lat: input.lat,
       lng: input.lng,
+      // El trigger comprueba que la foto esté en la carpeta del propio cliente.
+      photo_url: input.photoPath,
       // Enviamos 0 a propósito: el trigger prepare_new_request lo REEMPLAZA por el precio de la
       // categoría. Aunque alguien manipule el navegador y mande otro precio, se ignora.
       estimated_price: 0,

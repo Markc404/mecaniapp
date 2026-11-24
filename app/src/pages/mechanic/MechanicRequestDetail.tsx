@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import LocationMap from '../../components/LocationMap'
+import RequestPhoto from '../../components/RequestPhoto'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
@@ -138,8 +139,10 @@ export default function MechanicRequestDetail() {
         <p className="text-sm text-slate-500">
           Fecha: {new Date(request.createdAt).toLocaleString('es-BO', { dateStyle: 'short', timeStyle: 'short' })}
         </p>
-        {request.photoUrl && (
-          <img src={request.photoUrl} alt="Foto de la avería" className="h-40 rounded-2xl object-cover" />
+        {request.photoPath ? (
+          <RequestPhoto path={request.photoPath} />
+        ) : (
+          <p className="text-sm text-slate-500">El cliente no envió foto.</p>
         )}
       </section>
 

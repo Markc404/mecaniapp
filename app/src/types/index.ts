@@ -50,7 +50,9 @@ export interface ServiceRequest {
   lat: number
   lng: number
   status: RequestStatus
-  photoUrl: string | null // foto adjunta (todavía no se sube: siempre null por ahora)
+  // RUTA de la foto en Supabase Storage (no una URL): "<id del cliente>/<nombre>.jpg", o null.
+  // Para mostrarla se pide un enlace firmado (components/RequestPhoto.tsx).
+  photoPath: string | null
   estimatedPrice: number
   mechanicId: string | null
   createdAt: string // fecha en formato ISO

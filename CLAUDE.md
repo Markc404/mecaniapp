@@ -17,7 +17,8 @@ El autor está aprendiendo a programar y debe **defender este código ante un tr
 4. Agregar preguntas que podría hacer el tribunal, con sus respuestas.
 5. Avanzar por módulos y esperar su revisión. No reescribir código que ya funciona sin explicar por qué.
 6. **Nunca simular algo y presentarlo como real.** Si una función está simulada, debe decirlo en
-   pantalla (ya hay avisos "demo" y "SIMULACIÓN" en la interfaz; mantenerlos hasta que sean reales).
+   pantalla. Los avisos "demo"/"SIMULACIÓN" ya se quitaron porque todo pasó a ser real; los montos
+   "Facturado/Comisión" del admin siguen marcados como "est." (estimados: no hay pagos).
 7. Responder en español, directo y breve. Tratarlo como "Sr. Mark".
 
 ## Alcance (MVP deliberadamente pequeño)
@@ -56,7 +57,7 @@ negociados tipo inDrive, IA.
       `AppContext`), vehículos, crear solicitud, inicio, historial, estado, cancelar y calificar
       leen/guardan en Supabase vía `src/services/` (`categories`, `vehicles`, `requests`,
       `mechanics`, `dbErrors`) y el hook `src/hooks/useAsyncData.ts`. El estado se refresca cada
-      15 s (sondeo) hasta que llegue Tiempo real. La foto aún NO se envía (aviso en pantalla).
+      15 s (sondeo) hasta que llegue Tiempo real.
       Pruebas: `supabase/pruebas_cliente.sql` (11, sin COMMIT).
     - **2B Mecánico: hecho y probado por el Sr. Mark en la app (2026-11-24)** de buscar a completado; falta confirmar calificación y perfil. Disponible (switch), ubicación (punto
       fijo marcado con GPS o en el mapa, `MechanicLocation.tsx`; NO es seguimiento continuo),
@@ -80,6 +81,19 @@ negociados tipo inDrive, IA.
       `supabase/demo_hacer_admin.sql` (reemplazar CORREO_DEL_ADMIN en una copia temporal; no subir correos al repo). Pruebas:
       `supabase/pruebas_admin.sql` (17, sin COMMIT; hace admin temporal al mecánico más antiguo).
       Ya no queda ningún dato en memoria: `AppContext` solo tiene las categorías (reales).
+  - **Fotos de la avería: hechas y probadas por el Sr. Mark en la app (2026-11-24).** Botón grande "Tomar o subir foto" (label sobre input oculto, sin `capture` para que el celular ofrezca cámara o galería). Migración `000600_fotos.sql`:
+    bucket PRIVADO `request-photos` (2 MB, jpeg/png/webp); se sube a `<id del cliente>/<uuid>.jpg`;
+    `service_requests.photo_url` guarda la RUTA (en TS: `photoPath`). Ve la foto quien puede ver la
+    solicitud (la política de Storage reutiliza el RLS de `service_requests`); sin políticas de
+    UPDATE/DELETE. El trigger `prepare_new_request` ahora exige que la foto esté en la carpeta del
+    cliente. La app reduce la foto a 1280 px / JPEG 80 % antes de subirla (`services/photos.ts`) y la
+    muestra con enlace firmado de 1 h (`components/RequestPhoto.tsx`). Pruebas:
+    `supabase/pruebas_fotos.sql` (12, sin COMMIT). Supabase prohíbe DELETE directo en
+    `storage.objects` por SQL (`storage.protect_delete`): borrar archivos solo por la API.
+  - **Cuentas de prueba:** MarkoStart = **admin** (cuenta del Sr. Mark) · "mark tenory" = cliente
+    (Google, agregado como usuario de prueba en Google Cloud) · David = mecánico verificado ·
+    antonio Tenorio = mecánico sin verificar. Las pruebas SQL usan "el primer cliente" y los
+    mecánicos más recientes; tras la migración 000600 se repitieron: cliente 11/11, mecánico 19/19.
 - Fases 5 a 11: pendientes.
 
 ## Tecnologías
@@ -98,11 +112,12 @@ Distancia: fórmula de Haversine en `src/utils/distance.ts` (línea recta, no ru
 mecaniapp/
   app/                  aplicación web
     src/components/     Button, ServiceCard, StatusBadge, MapPicker, LocationMap,
-                        RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute
+                        RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute,
+                        RequestPhoto
     src/pages/          auth/ client/ mechanic/ admin/
     src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (categorías reales)
     src/services/       supabaseClient.ts, authErrors, dbErrors, categories, vehicles,
-                        requests, mechanics, mechanicDetails, profiles, admin
+                        requests, mechanics, mechanicDetails, profiles, admin, photos
                         (acceso a Supabase, una tabla por archivo)
     src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
@@ -116,11 +131,13 @@ mecaniapp/
                                               000100 esquema, 000200 seguridad,
                                               000300 permisos de tabla (GRANT) para la API,
                                               000400 Google: profiles.onboarded + complete_profile,
-                                              000500 comisión: tabla platform_settings
+                                              000500 comisión: tabla platform_settings,
+                                              000600 fotos: bucket request-photos + políticas
     pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
     pruebas_cliente.sql                       11 pruebas del flujo del cliente (sin COMMIT)
     pruebas_mecanico.sql                      19 pruebas del flujo del mecánico (sin COMMIT)
     pruebas_admin.sql                         17 pruebas del flujo del administrador (sin COMMIT)
+    pruebas_fotos.sql                         12 pruebas de las fotos en Storage (sin COMMIT)
     demo_verificar_mecanico.sql, demo_hacer_admin.sql   cambios REALES a mano (sí guardan)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
@@ -200,7 +217,7 @@ Si se cambia el SQL, volver a ejecutarlas.
    Ojo: Google bloquea OAuth dentro de un WebView; en Capacitor habrá que abrir el navegador
    del sistema o usar el plugin nativo de Google, y agregar un cliente OAuth "Android".
 1. ~~Reemplazar el estado en memoria por consultas a la base~~: **hecho** (módulos 2A, 2B, 2C).
-2. Subir las fotos de la avería a Supabase Storage.
+2. ~~Subir las fotos de la avería a Supabase Storage~~: **hecho y probado**.
 3. Tiempo real: el cliente ve el cambio de estado sin recargar (`service_requests` ya está en
    la publicación de Realtime).
 4. Fase 9: pruebas. Fase 10: propuesta de IA (clasificar la avería a partir de la descripción y

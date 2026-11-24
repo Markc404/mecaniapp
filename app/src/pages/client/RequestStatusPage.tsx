@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import RatingStars from '../../components/RatingStars'
+import RequestPhoto from '../../components/RequestPhoto'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
@@ -110,6 +111,9 @@ export default function RequestStatusPage() {
         {/* El precio lo fijó el servidor al crear la solicitud (trigger prepare_new_request). */}
         <p className="text-slate-600">Tarifa sugerida: Bs {request.estimatedPrice}</p>
       </section>
+
+      {/* La foto que enviaste (la ve también el mecánico que atiende la solicitud). */}
+      {request.photoPath && <RequestPhoto path={request.photoPath} />}
 
       <ol className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
         {flow.map((status, index) => {

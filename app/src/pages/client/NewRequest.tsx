@@ -1,8 +1,9 @@
 // Asistente de nueva solicitud en 5 pasos: categoría, vehículo, descripción, ubicación y resumen.
-// Ahora es REAL: los vehículos y la solicitud se guardan en Supabase.
+// Ahora es REAL: los vehículos, la foto (Supabase Storage) y la solicitud se guardan en Supabase.
 // Está dividido en dos componentes:
 //   NewRequest       -> espera a que lleguen de la base las categorías y los vehículos del cliente
 //   NewRequestWizard -> el asistente en sí, que arranca ya con esos datos cargados
+import { Camera } from 'lucide-react'
 import { useState, type ChangeEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
@@ -11,6 +12,7 @@ import ServiceCard from '../../components/ServiceCard'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
+import { compressPhoto, uploadRequestPhoto } from '../../services/photos'
 import { createRequest } from '../../services/requests'
 import { addVehicle, fetchMyVehicles } from '../../services/vehicles'
 import type { CategoryId, ServiceCategory, Vehicle } from '../../types'
@@ -54,7 +56,10 @@ function NewRequestWizard({ categories, vehicles, reloadVehicles }: WizardProps)
   const [vehicleForm, setVehicleForm] = useState(emptyVehicleForm)
   const [vehicleError, setVehicleError] = useState<string | null>(null)
   const [description, setDescription] = useState('')
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  // La foto ya reducida (lista para subir) y su vista previa local.
+  const [photo, setPhoto] = useState<{ blob: Blob; preview: string } | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [preparingPhoto, setPreparingPhoto] = useState(false)
   const [location, setLocation] = useState<LatLng | null>(null)
   const [saving, setSaving] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -93,17 +98,35 @@ function NewRequestWizard({ categories, vehicles, reloadVehicles }: WizardProps)
     }
   }
 
-  const handlePhoto = (event: ChangeEvent<HTMLInputElement>) => {
+  // Al elegir la foto se reduce de inmediato: así la vista previa es exactamente lo que se enviará.
+  const handlePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
-    // La foto solo se muestra aquí; se subirá a Supabase Storage en un módulo posterior.
-    setPhotoUrl(file ? URL.createObjectURL(file) : null)
+    event.target.value = '' // permite volver a elegir el mismo archivo
+    if (!file) return
+    setPhotoError(null)
+    setPreparingPhoto(true)
+    try {
+      const blob = await compressPhoto(file)
+      if (photo) URL.revokeObjectURL(photo.preview) // liberar la vista previa anterior
+      setPhoto({ blob, preview: URL.createObjectURL(blob) })
+    } catch (error) {
+      setPhotoError((error as Error).message)
+    } finally {
+      setPreparingPhoto(false)
+    }
+  }
+
+  const removePhoto = () => {
+    if (photo) URL.revokeObjectURL(photo.preview)
+    setPhoto(null)
+    setPhotoError(null)
   }
 
   // Lógica de cada paso: ¿se puede avanzar?
   const canContinue =
     (step === 0 && categoryId !== null) ||
     (step === 1 && vehicleId !== null && !showVehicleForm) ||
-    step === 2 ||
+    (step === 2 && !preparingPhoto) ||
     (step === 3 && location !== null) ||
     step === 4
 
@@ -112,8 +135,11 @@ function NewRequestWizard({ categories, vehicles, reloadVehicles }: WizardProps)
     setSaving(true)
     setSubmitError(null)
     try {
+      // 1) Primero se sube la foto (si hay) y 2) luego se crea la solicitud con su ruta.
+      //    Si la subida falla, NO se crea la solicitud: el cliente decide si reintenta o quita la foto.
+      const photoPath = photo ? await uploadRequestPhoto(profile.id, photo.blob) : null
       const id = await createRequest(profile.id, {
-        categoryId, vehicleId, description: description.trim(), lat: location.lat, lng: location.lng,
+        categoryId, vehicleId, description: description.trim(), lat: location.lat, lng: location.lng, photoPath,
       })
       navigate(`/cliente/solicitud/${id}`)
     } catch (error) {
@@ -195,11 +221,26 @@ function NewRequestWizard({ categories, vehicles, reloadVehicles }: WizardProps)
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-          <input type="file" accept="image/*" onChange={handlePhoto} className="w-full text-sm" />
-          <p className="text-xs text-amber-700">
-            Aviso: por ahora la foto solo se ve en tu teléfono; todavía no se envía al mecánico.
+          {/* El selector de archivos del navegador es pequeño y poco claro: se oculta y se usa una
+              <label> grande como botón (tocar la label abre el selector). En el celular, el sistema
+              ofrece elegir entre la cámara o la galería. */}
+          <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-700 bg-white p-4 text-lg font-semibold text-brand-700 hover:bg-brand-100">
+            <Camera size={24} />
+            {photo ? 'Cambiar foto' : 'Tomar o subir foto'}
+            <input type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
+          </label>
+          <p className="text-xs text-slate-500">
+            Foto opcional: ayuda al mecánico a saber qué llevar. Se reduce de tamaño antes de enviarse y
+            solo la ven tú, el mecánico y el administrador.
           </p>
-          {photoUrl && <img src={photoUrl} alt="Foto adjunta" className="h-40 rounded-2xl object-cover" />}
+          {preparingPhoto && <p className="text-sm text-slate-500">Preparando foto…</p>}
+          {photoError && <p className="text-sm font-semibold text-danger-500">{photoError}</p>}
+          {photo && (
+            <div className="space-y-2">
+              <img src={photo.preview} alt="Foto adjunta" className="h-40 rounded-2xl object-cover" />
+              <button className="text-sm font-semibold text-danger-500" onClick={removePhoto}>Quitar foto</button>
+            </div>
+          )}
         </div>
       )}
 
@@ -210,6 +251,7 @@ function NewRequestWizard({ categories, vehicles, reloadVehicles }: WizardProps)
           <p><strong>Servicio:</strong> {category.name}</p>
           <p><strong>Vehículo:</strong> {vehicle.brand} {vehicle.model} ({vehicle.plate})</p>
           <p><strong>Descripción:</strong> {description.trim() || 'Sin descripción'}</p>
+          <p><strong>Foto:</strong> {photo ? 'Sí, se enviará con la solicitud' : 'Sin foto'}</p>
           <p><strong>Ubicación:</strong> {location.lat.toFixed(5)}, {location.lng.toFixed(5)}</p>
           <p className="text-2xl font-extrabold text-action-600">
             Bs {category.basePrice} <span className="text-sm font-normal text-slate-400">tarifa sugerida</span>
