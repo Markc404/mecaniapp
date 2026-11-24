@@ -58,10 +58,18 @@ negociados tipo inDrive, IA.
       `mechanics`, `dbErrors`) y el hook `src/hooks/useAsyncData.ts`. El estado se refresca cada
       15 s (sondeo) hasta que llegue Tiempo real. La foto aún NO se envía (aviso en pantalla).
       Pruebas: `supabase/pruebas_cliente.sql` (11, sin COMMIT).
-    - **2B Mecánico: pendiente.** Disponible/ubicación, solicitudes cercanas, aceptar, avanzar.
-      Hasta entonces sus pantallas siguen en memoria (`currentMechanic` de demo) y NO ven las
-      solicitudes reales. Ojo: la regla de 10 km NO está en RLS, solo en el frontend
-      (`MECHANIC_SEARCH_RADIUS_KM`); RLS filtra estado, verificado, disponible y especialidad.
+    - **2B Mecánico: hecho y probado por el Sr. Mark en la app (2026-11-24)** de buscar a completado; falta confirmar calificación y perfil. Disponible (switch), ubicación (punto
+      fijo marcado con GPS o en el mapa, `MechanicLocation.tsx`; NO es seguimiento continuo),
+      solicitudes cercanas, aceptar (`accept_request`), avanzar (`advance_request`), contacto del
+      cliente tras aceptar, perfil con promedio y comentarios. Servicios nuevos: `mechanicDetails`,
+      `profiles`, y funciones de mecánico al final de `requests.ts`; `fetchVehicle` en `vehicles.ts`.
+      "Rechazar" NO toca la base: solo oculta la solicitud en ese navegador
+      (`src/utils/rejectedRequests.ts`, localStorage). Sondeo cada 15 s.
+      Ojo: la regla de 10 km NO está en RLS, solo en el frontend (`MECHANIC_SEARCH_RADIUS_KM`);
+      RLS filtra estado, verificado, disponible y especialidad. Tampoco la base impide que un
+      mecánico acepte 2 trabajos a la vez (solo la pantalla lo evita).
+      **Para probarlo, el mecánico debe estar verificado**; hasta 2C, por SQL (`supabase/demo_verificar_mecanico.sql`; David ya está verificado).
+      Pruebas: `supabase/pruebas_mecanico.sql` (19, sin COMMIT).
     - **2C Admin: pendiente.** Verificar mecánicos, guardar precios, panel, calificaciones.
       La comisión (%) no tiene columna en la base: decidir si se guarda o se quita.
 - Fases 5 a 11: pendientes.
@@ -84,12 +92,14 @@ mecaniapp/
     src/components/     Button, ServiceCard, StatusBadge, MapPicker, LocationMap,
                         RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute
     src/pages/          auth/ client/ mechanic/ admin/
-    src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (datos, aún en memoria)
+    src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (categorías reales;
+                        lo del admin aún en memoria hasta 2C)
     src/services/       supabaseClient.ts, authErrors, dbErrors, categories, vehicles,
-                        requests, mechanics (acceso a Supabase, una tabla por archivo)
+                        requests, mechanics, mechanicDetails, profiles
+                        (acceso a Supabase, una tabla por archivo)
     src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
-    src/utils/          distance.ts
+    src/utils/          distance.ts, rejectedRequests.ts
     src/data/           mockData.ts  <- datos de demostración, a reemplazar
     .env.local          claves de Supabase (NO subir a GitHub)
   supabase/
@@ -101,6 +111,7 @@ mecaniapp/
                                               000400 Google: profiles.onboarded + complete_profile
     pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
     pruebas_cliente.sql                       11 pruebas del flujo del cliente (sin COMMIT)
+    pruebas_mecanico.sql                      19 pruebas del flujo del mecánico (sin COMMIT)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
 ```

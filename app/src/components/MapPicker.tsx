@@ -14,6 +14,7 @@ export interface LatLng {
 interface MapPickerProps {
   value: LatLng | null
   onChange: (point: LatLng) => void
+  hint?: string // texto de ayuda cuando todavía no hay punto elegido
 }
 
 // Escucha los toques sobre el mapa y avisa al componente padre.
@@ -35,7 +36,9 @@ function Recenter({ value }: { value: LatLng | null }) {
   return null
 }
 
-export default function MapPicker({ value, onChange }: MapPickerProps) {
+export default function MapPicker({
+  value, onChange, hint = 'Toca el mapa para marcar dónde está tu vehículo.',
+}: MapPickerProps) {
   const [message, setMessage] = useState<string | null>(null)
 
   const useMyLocation = () => {
@@ -82,7 +85,7 @@ export default function MapPicker({ value, onChange }: MapPickerProps) {
       <p className="text-sm text-slate-500">
         {value
           ? `Punto elegido: ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
-          : 'Toca el mapa para marcar dónde está tu vehículo.'}
+          : hint}
       </p>
     </div>
   )

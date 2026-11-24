@@ -1,20 +1,24 @@
 // Solicitudes de asistencia (tabla service_requests) y sus calificaciones (tabla ratings),
-// vistas desde el CLIENTE.
+// vistas desde el CLIENTE (arriba) y desde el MECÁNICO (abajo).
 //
 // Recordatorio de seguridad (vive en la base, no aquí):
 //   - RLS: el cliente solo ve sus propias solicitudes.
+//   - RLS: el mecánico ve las suyas y las que buscan mecánico, solo si está verificado Y
+//     disponible Y tiene la especialidad. (La regla de 10 km se aplica en la pantalla.)
 //   - Trigger prepare_new_request: al crear, el servidor fija cliente, estado y PRECIO.
 //   - Política "el cliente solo puede cancelar": el único cambio de estado permitido al cliente.
+//   - El mecánico NO hace UPDATE directo: usa las funciones accept_request y advance_request.
 import type { CategoryId, Rating, RequestStatus, ServiceRequest } from '../types'
 import { throwIfError } from './dbErrors'
 import { supabase } from './supabaseClient'
 
 const COLUMNS =
-  'id, category_id, vehicle_id, description, photo_url, lat, lng, status, estimated_price, mechanic_id, created_at'
+  'id, client_id, category_id, vehicle_id, description, photo_url, lat, lng, status, estimated_price, mechanic_id, created_at'
 
 // Fila de la base (snake_case) -> objeto de la app (camelCase).
 interface RequestRow {
   id: string
+  client_id: string
   category_id: string
   vehicle_id: string
   description: string
@@ -30,6 +34,7 @@ interface RequestRow {
 function toRequest(row: RequestRow): ServiceRequest {
   return {
     id: row.id,
+    clientId: row.client_id,
     categoryId: row.category_id as CategoryId,
     vehicleId: row.vehicle_id,
     description: row.description,
@@ -116,4 +121,60 @@ export async function rateRequest(rating: Rating): Promise<void> {
     .from('ratings')
     .insert({ request_id: rating.requestId, score: rating.score, comment: rating.comment })
   throwIfError(error, 'No se pudo enviar la calificación.')
+}
+
+// ============================== MECÁNICO ==============================
+
+// Solicitudes que están buscando mecánico y que la base me deja ver (RLS).
+// Si no estoy verificado o no estoy disponible, la base devuelve una lista vacía.
+export async function fetchOpenRequests(): Promise<ServiceRequest[]> {
+  const { data, error } = await supabase
+    .from('service_requests')
+    .select(COLUMNS)
+    .eq('status', 'searching')
+    .order('created_at', { ascending: true }) // las que más esperan, primero
+  throwIfError(error, 'No se pudieron cargar las solicitudes cercanas.')
+  return (data ?? []).map(toRequest)
+}
+
+// Trabajos que este mecánico aceptó (en curso, completados o cancelados por el cliente).
+export async function fetchMechanicJobs(mechanicId: string): Promise<ServiceRequest[]> {
+  const { data, error } = await supabase
+    .from('service_requests')
+    .select(COLUMNS)
+    .eq('mechanic_id', mechanicId)
+    .order('created_at', { ascending: false })
+  throwIfError(error, 'No se pudieron cargar tus trabajos.')
+  return (data ?? []).map(toRequest)
+}
+
+// "El primero en aceptar gana": la función accept_request hace un UPDATE atómico en la base.
+// Devuelve false si otro mecánico se adelantó o el cliente canceló.
+export async function acceptRequest(requestId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('accept_request', { request: requestId })
+  throwIfError(error, 'No se pudo aceptar la solicitud.')
+  return data === true
+}
+
+// La función advance_request solo deja avanzar en orden: asignado -> en camino -> llegó ->
+// en servicio -> completado. Cualquier otro salto lo rechaza la base.
+export async function advanceRequest(requestId: string, newStatus: RequestStatus): Promise<void> {
+  const { error } = await supabase.rpc('advance_request', { request: requestId, new_status: newStatus })
+  throwIfError(error, 'No se pudo actualizar el estado.')
+}
+
+// Calificaciones de los servicios de este mecánico (las más recientes primero).
+// "!inner" une cada calificación con su solicitud para filtrar por mecánico.
+export async function fetchMechanicReviews(mechanicId: string): Promise<Rating[]> {
+  const { data, error } = await supabase
+    .from('ratings')
+    .select('request_id, score, comment, service_requests!inner(mechanic_id)')
+    .eq('service_requests.mechanic_id', mechanicId)
+    .order('created_at', { ascending: false })
+  throwIfError(error, 'No se pudieron cargar tus calificaciones.')
+  return (data ?? []).map((row) => ({
+    requestId: row.request_id,
+    score: row.score as Rating['score'],
+    comment: row.comment,
+  }))
 }

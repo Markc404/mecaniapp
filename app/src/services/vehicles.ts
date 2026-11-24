@@ -21,3 +21,11 @@ export async function addVehicle(ownerId: string, vehicle: Omit<Vehicle, 'id'>):
   throwIfError(error, 'No se pudo guardar el vehículo.')
   return data as Vehicle
 }
+
+// Un vehículo concreto. El MECÁNICO lo puede ver solo si la solicitud de ese vehículo le es
+// visible (política "vehicles: ver los de solicitudes visibles para mí").
+export async function fetchVehicle(id: string): Promise<Vehicle | null> {
+  const { data, error } = await supabase.from('vehicles').select(COLUMNS).eq('id', id).maybeSingle()
+  throwIfError(error, 'No se pudo cargar el vehículo.')
+  return data
+}

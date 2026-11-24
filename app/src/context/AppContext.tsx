@@ -1,15 +1,14 @@
 // Estado global de la app, en transición hacia Supabase (Fase 4, parte 2).
 //   - REAL (Supabase): las categorías de servicio, que se leen de la base al iniciar sesión.
-//     Las pantallas del CLIENTE ya leen y guardan todo en la base (ver src/services/).
-//   - TODAVÍA EN MEMORIA (se pierde al recargar): lo que usan las pantallas del mecánico y del
-//     administrador. Se conecta en los módulos 2B (mecánico) y 2C (administrador).
+//     Las pantallas del CLIENTE (2A) y del MECÁNICO (2B) ya leen y guardan todo en la base
+//     directamente (ver src/services/); no usan los datos en memoria de abajo.
+//   - TODAVÍA EN MEMORIA (se pierde al recargar): lo que usan las pantallas del administrador.
+//     Se conecta en el módulo 2C.
 // La sesión del usuario no vive aquí: es real y está en AuthContext.tsx.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { mechanics as seedMechanics } from '../data/mockData'
 import { fetchCategories } from '../services/categories'
-import type {
-  CategoryId, Mechanic, Rating, RequestStatus, ServiceCategory, ServiceRequest, Vehicle,
-} from '../types'
+import type { CategoryId, Mechanic, Rating, ServiceCategory, ServiceRequest } from '../types'
 import { useAuth } from './AuthContext'
 
 // Categorías leídas para un usuario concreto (así no se mezclan entre sesiones).
@@ -20,27 +19,17 @@ interface CategoriesState {
 }
 
 interface AppContextValue {
-  // En memoria (mecánico y admin, hasta los módulos 2B y 2C)
-  vehicles: Vehicle[]
+  // En memoria (pantallas del admin, hasta el módulo 2C)
   requests: ServiceRequest[]
-  updateRequestStatus: (id: string, status: RequestStatus) => void
   // Catálogo de servicios: REAL, leído de Supabase
   serviceCategories: ServiceCategory[]
   categoriesLoading: boolean
   categoriesError: string | null
   updateCategoryPrice: (id: CategoryId, basePrice: number) => void // en memoria hasta el módulo 2C
-  // Mecánicos
+  // Mecánicos de ejemplo (lista del admin, hasta el módulo 2C)
   mechanicsList: Mechanic[]
-  currentMechanic: Mechanic // en la demo, el mecánico que inicia sesión es siempre el primero
   toggleMechanicVerified: (id: string) => void
-  mechanicAvailable: boolean
-  setMechanicAvailable: (value: boolean) => void
-  rejectedIds: string[]
-  rejectRequest: (id: string) => void
-  acceptRequest: (id: string, mechanicId: string) => boolean
-  // Calificaciones
-  ratings: Rating[]
-  addRating: (rating: Rating) => void
+  // Calificaciones (admin, en memoria)
   mechanicReviews: (mechanicId: string) => Rating[]
   mechanicRating: (mechanicId: string) => { average: number | null; count: number }
   // Comisión de la plataforma (porcentaje)
@@ -53,13 +42,10 @@ const AppContext = createContext<AppContextValue | null>(null)
 export function AppProvider({ children }: { children: ReactNode }) {
   const { profile } = useAuth()
   const userId = profile?.id ?? null
-  const [vehicles] = useState<Vehicle[]>([])
-  const [requests, setRequests] = useState<ServiceRequest[]>([])
+  const [requests] = useState<ServiceRequest[]>([])
   const [categoriesState, setCategoriesState] = useState<CategoriesState | null>(null)
   const [mechanicsList, setMechanicsList] = useState<Mechanic[]>(seedMechanics)
-  const [mechanicAvailable, setMechanicAvailable] = useState(false)
-  const [rejectedIds, setRejectedIds] = useState<string[]>([])
-  const [ratings, setRatings] = useState<Rating[]>([])
+  const [ratings] = useState<Rating[]>([])
   const [commissionPercent, setCommissionPercent] = useState(10)
 
   // Leer las categorías de Supabase cada vez que inicia sesión un usuario distinto.
@@ -79,10 +65,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const categoriesLoading = userId !== null && currentCategories === null
   const categoriesError = currentCategories?.error ?? null
 
-  const updateRequestStatus = (id: string, status: RequestStatus) => {
-    setRequests((previous) => previous.map((r) => (r.id === id ? { ...r, status } : r)))
-  }
-
   // Solo cambia la copia en memoria; se guardará en la base en el módulo 2C (administrador).
   const updateCategoryPrice = (id: CategoryId, basePrice: number) => {
     setCategoriesState((previous) =>
@@ -95,21 +77,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       previous.map((m) => (m.id === id ? { ...m, isVerified: !m.isVerified } : m)),
     )
   }
-
-  const rejectRequest = (id: string) => setRejectedIds((previous) => [...previous, id])
-
-  // "El primero en aceptar gana": solo se puede aceptar si sigue en estado "searching".
-  // Devuelve false si otro mecánico (o el cliente al cancelar) ya la cambió.
-  const acceptRequest = (id: string, mechanicId: string): boolean => {
-    const target = requests.find((r) => r.id === id)
-    if (!target || target.status !== 'searching') return false
-    setRequests((previous) =>
-      previous.map((r) => (r.id === id ? { ...r, status: 'assigned', mechanicId } : r)),
-    )
-    return true
-  }
-
-  const addRating = (rating: Rating) => setRatings((previous) => [...previous, rating])
 
   // Calificaciones de los servicios que atendió ese mecánico (las más recientes primero).
   const mechanicReviews = (mechanicId: string): Rating[] =>
@@ -129,11 +96,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider
       value={{
-        vehicles, requests, updateRequestStatus,
+        requests,
         serviceCategories, categoriesLoading, categoriesError, updateCategoryPrice,
-        mechanicsList, currentMechanic: mechanicsList[0], toggleMechanicVerified,
-        mechanicAvailable, setMechanicAvailable, rejectedIds, rejectRequest, acceptRequest,
-        ratings, addRating, mechanicReviews, mechanicRating, commissionPercent, setCommissionPercent,
+        mechanicsList, toggleMechanicVerified,
+        mechanicReviews, mechanicRating, commissionPercent, setCommissionPercent,
       }}
     >
       {children}

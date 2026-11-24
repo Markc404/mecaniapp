@@ -1,63 +1,131 @@
+// Panel del MECÁNICO. Todo viene de Supabase:
+//   - sus datos (verificado, disponible, ubicación, especialidades): mechanic_details
+//   - sus trabajos (en curso y completados) y su calificación promedio
+//   - las solicitudes que buscan mecánico (RLS ya filtra estado, verificado, disponible y especialidad)
+// La pantalla agrega la última condición: a 10 km o menos (fórmula de Haversine).
+// Se vuelve a consultar la base cada 15 segundos (sondeo) hasta que llegue "tiempo real".
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { MECHANIC_SEARCH_RADIUS_KM } from '../../data/mockData'
+import { useAsyncData } from '../../hooks/useAsyncData'
+import { setAvailability, fetchMechanicStatus } from '../../services/mechanicDetails'
+import { fetchAssignedMechanic } from '../../services/mechanics'
+import { fetchMechanicJobs, fetchOpenRequests } from '../../services/requests'
 import { calculateDistanceKm } from '../../utils/distance'
+import { getRejectedIds } from '../../utils/rejectedRequests'
+import MechanicLocation from './MechanicLocation'
+
+const REFRESH_MS = 15_000
 
 export default function MechanicDashboard() {
-  const { requests, rejectedIds, mechanicAvailable, setMechanicAvailable, mechanicRating, serviceCategories, currentMechanic } = useApp()
   const { profile } = useAuth()
-  const me = currentMechanic
+  const { serviceCategories } = useApp()
+  const meId = profile?.id ?? ''
 
-  // Trabajos de este mecánico
-  const myJobs = requests.filter((r) => r.mechanicId === me.id)
-  const activeJob = myJobs.find((r) => r.status !== 'completed' && r.status !== 'cancelled')
-  const completedJobs = myJobs.filter((r) => r.status === 'completed')
+  const statusQuery = useAsyncData(() => fetchMechanicStatus(meId), [meId])
+  const jobsQuery = useAsyncData(() => fetchMechanicJobs(meId), [meId])
+  const openQuery = useAsyncData(fetchOpenRequests, [])
+  const ratingQuery = useAsyncData(() => fetchAssignedMechanic(meId), [meId]) // mi propio promedio
+  const [rejectedIds] = useState(() => getRejectedIds(meId))
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  // Sondeo: cada 15 s volver a pedir las solicitudes abiertas y mis trabajos.
+  const reloadOpen = openQuery.reload
+  const reloadJobs = jobsQuery.reload
+  useEffect(() => {
+    const timer = setInterval(() => {
+      reloadOpen()
+      reloadJobs()
+    }, REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [reloadOpen, reloadJobs])
+
+  if (statusQuery.loading || jobsQuery.loading) return <p className="text-slate-500">Cargando…</p>
+  const loadError = statusQuery.error ?? jobsQuery.error
+  if (loadError) return <p className="font-semibold text-danger-500">{loadError}</p>
+  const status = statusQuery.data
+  if (!status) return <p className="font-semibold text-danger-500">No encontramos tus datos de mecánico.</p>
+
+  const jobs = jobsQuery.data ?? []
+  const activeJob = jobs.find((r) => r.status !== 'completed' && r.status !== 'cancelled')
+  const completedJobs = jobs.filter((r) => r.status === 'completed')
   const income = completedJobs.reduce((total, r) => total + r.estimatedPrice, 0)
-  const { average: averageScore } = mechanicRating(me.id)
-  const average = averageScore !== null ? averageScore.toFixed(1) : '—'
+  const average = ratingQuery.data?.ratingAverage?.toFixed(1) ?? '—'
+  const myLocation = status.lat !== null && status.lng !== null ? { lat: status.lat, lng: status.lng } : null
 
-  // Regla de negocio: una solicitud es visible si está buscando mecánico Y el mecánico
-  // está verificado Y tiene esa especialidad Y no la rechazó Y está a <= 10 km.
-  const nearby = requests
-    .map((request) => ({
-      request,
-      km: calculateDistanceKm(me.lat, me.lng, request.lat, request.lng),
-    }))
-    .filter(
-      ({ request, km }) =>
-        request.status === 'searching' &&
-        me.isVerified &&
-        me.specialties.includes(request.categoryId) &&
-        !rejectedIds.includes(request.id) &&
-        km <= MECHANIC_SEARCH_RADIUS_KM,
-    )
-    .sort((a, b) => a.km - b.km)
+  // Regla de despacho (conjunción lógica). La base ya exigió: estado "buscando" Y verificado Y
+  // disponible Y especialidad. Aquí se agrega: Y no la rechacé Y está a 10 km o menos.
+  const nearby = myLocation
+    ? (openQuery.data ?? [])
+        .map((request) => ({
+          request,
+          km: calculateDistanceKm(myLocation.lat, myLocation.lng, request.lat, request.lng),
+        }))
+        .filter(({ request, km }) => !rejectedIds.includes(request.id) && km <= MECHANIC_SEARCH_RADIUS_KM)
+        .sort((a, b) => a.km - b.km)
+    : []
+
+  const toggleAvailability = async () => {
+    setBusy(true)
+    setActionError(null)
+    try {
+      await setAvailability(meId, !status.isAvailable)
+      statusQuery.reload()
+      reloadOpen() // al cambiar la disponibilidad, la base muestra u oculta las solicitudes
+    } catch (error) {
+      setActionError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Mensaje de por qué no se ven solicitudes (en el orden en que se revisan las condiciones).
+  let emptyReason: string | null = null
+  if (!status.isVerified) {
+    emptyReason = 'Tu cuenta todavía no está verificada. El administrador debe revisarla antes de que recibas solicitudes.'
+  } else if (!status.isAvailable) {
+    emptyReason = 'Activa "Disponible" para ver solicitudes.'
+  } else if (!myLocation) {
+    emptyReason = 'Marca tu ubicación para ver las solicitudes cercanas.'
+  } else if (activeJob) {
+    emptyReason = 'Termina tu trabajo en curso para recibir otras.'
+  } else if (openQuery.error) {
+    emptyReason = openQuery.error
+  } else if (nearby.length === 0) {
+    emptyReason = `No hay solicitudes por ahora a ${MECHANIC_SEARCH_RADIUS_KM} km o menos de tu ubicación. Se revisa cada 15 segundos.`
+  }
 
   return (
     <>
       <section className="flex items-center justify-between rounded-3xl bg-white p-5 shadow-sm">
         <div>
           <p className="text-lg font-bold text-brand-700">Hola, {profile?.fullName}</p>
-          <p className={`text-sm font-semibold ${mechanicAvailable ? 'text-ok-500' : 'text-slate-500'}`}>
-            {mechanicAvailable ? 'Disponible: recibes solicitudes' : 'No disponible'}
+          <p className={`text-sm font-semibold ${status.isAvailable ? 'text-ok-500' : 'text-slate-500'}`}>
+            {status.isAvailable ? 'Disponible: recibes solicitudes' : 'No disponible'}
           </p>
         </div>
         <button
           role="switch"
-          aria-checked={mechanicAvailable}
+          aria-checked={status.isAvailable}
           aria-label="Cambiar disponibilidad"
-          onClick={() => setMechanicAvailable(!mechanicAvailable)}
-          className={`relative h-9 w-16 rounded-full transition ${mechanicAvailable ? 'bg-ok-500' : 'bg-slate-300'}`}
+          disabled={busy}
+          onClick={toggleAvailability}
+          className={`relative h-9 w-16 rounded-full transition disabled:opacity-60 ${status.isAvailable ? 'bg-ok-500' : 'bg-slate-300'}`}
         >
           <span
             className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow transition-all ${
-              mechanicAvailable ? 'left-8' : 'left-1'
+              status.isAvailable ? 'left-8' : 'left-1'
             }`}
           />
         </button>
       </section>
+      {actionError && <p className="text-sm font-semibold text-danger-500">{actionError}</p>}
+
+      <MechanicLocation mechanicId={meId} saved={myLocation} onSaved={statusQuery.reload} />
 
       <section className="grid grid-cols-3 gap-3 text-center">
         <div className="rounded-2xl bg-white p-3 shadow-sm">
@@ -89,15 +157,8 @@ export default function MechanicDashboard() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Solicitudes cercanas</h2>
-        {!mechanicAvailable ? (
-          <p className="text-sm text-slate-500">Activa "Disponible" para ver solicitudes.</p>
-        ) : activeJob ? (
-          <p className="text-sm text-slate-500">Termina tu trabajo en curso para recibir otras.</p>
-        ) : nearby.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            No hay solicitudes por ahora. Solo se muestran las de {MECHANIC_SEARCH_RADIUS_KM} km o menos
-            de tu ubicación (en la demo: Plaza 24 de Septiembre).
-          </p>
+        {emptyReason ? (
+          <p className="text-sm text-slate-500">{emptyReason}</p>
         ) : (
           nearby.map(({ request, km }) => (
             <Link

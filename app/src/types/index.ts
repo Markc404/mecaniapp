@@ -56,13 +56,14 @@ export interface Mechanic {
 
 export interface ServiceRequest {
   id: string
+  clientId: string
   categoryId: CategoryId
   vehicleId: string
   description: string
   lat: number
   lng: number
   status: RequestStatus
-  photoUrl: string | null // foto adjunta (en esta fase solo vive en el navegador)
+  photoUrl: string | null // foto adjunta (todavía no se sube: siempre null por ahora)
   estimatedPrice: number
   mechanicId: string | null
   createdAt: string // fecha en formato ISO
