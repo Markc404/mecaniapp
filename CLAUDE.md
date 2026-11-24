@@ -70,8 +70,16 @@ negociados tipo inDrive, IA.
       mecánico acepte 2 trabajos a la vez (solo la pantalla lo evita).
       **Para probarlo, el mecánico debe estar verificado**; hasta 2C, por SQL (`supabase/demo_verificar_mecanico.sql`; David ya está verificado).
       Pruebas: `supabase/pruebas_mecanico.sql` (19, sin COMMIT).
-    - **2C Admin: pendiente.** Verificar mecánicos, guardar precios, panel, calificaciones.
-      La comisión (%) no tiene columna en la base: decidir si se guarda o se quita.
+    - **2C Admin: hecho y probado por el Sr. Mark en la app (2026-11-24).** El admin es su propia cuenta (MarkoStart); para probar como cliente hace falta registrar otra cuenta. Resumen (todas
+      las solicitudes, facturado y comisión ESTIMADOS: no hay pagos), aprobar/suspender mecánicos
+      (`admin_set_verified`), calificaciones por mecánico, precios y comisión guardados en la base.
+      Todo en `src/services/admin.ts`; promedio en `src/utils/ratings.ts`.
+      **Comisión:** decidido guardarla. Migración `000500_comision.sql`: tabla `platform_settings`
+      de UNA fila (PK booleana `check (id)`), solo el admin la lee y edita, con su propio GRANT.
+      **Otra cuenta admin:** registrarla como Cliente y convertirla con
+      `supabase/demo_hacer_admin.sql` (reemplazar CORREO_DEL_ADMIN en una copia temporal; no subir correos al repo). Pruebas:
+      `supabase/pruebas_admin.sql` (17, sin COMMIT; hace admin temporal al mecánico más antiguo).
+      Ya no queda ningún dato en memoria: `AppContext` solo tiene las categorías (reales).
 - Fases 5 a 11: pendientes.
 
 ## Tecnologías
@@ -92,15 +100,14 @@ mecaniapp/
     src/components/     Button, ServiceCard, StatusBadge, MapPicker, LocationMap,
                         RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute
     src/pages/          auth/ client/ mechanic/ admin/
-    src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (categorías reales;
-                        lo del admin aún en memoria hasta 2C)
+    src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (categorías reales)
     src/services/       supabaseClient.ts, authErrors, dbErrors, categories, vehicles,
-                        requests, mechanics, mechanicDetails, profiles
+                        requests, mechanics, mechanicDetails, profiles, admin
                         (acceso a Supabase, una tabla por archivo)
     src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
-    src/utils/          distance.ts, rejectedRequests.ts
-    src/data/           mockData.ts  <- datos de demostración, a reemplazar
+    src/utils/          distance.ts, rejectedRequests.ts, ratings.ts
+    src/data/           constants.ts (centro de Santa Cruz y radio de 10 km)
     .env.local          claves de Supabase (NO subir a GitHub)
   supabase/
     01_schema.sql, 02_security.sql           versión legible, para la documentación
@@ -108,18 +115,22 @@ mecaniapp/
     migrations/                               lo que realmente se aplicó:
                                               000100 esquema, 000200 seguridad,
                                               000300 permisos de tabla (GRANT) para la API,
-                                              000400 Google: profiles.onboarded + complete_profile
+                                              000400 Google: profiles.onboarded + complete_profile,
+                                              000500 comisión: tabla platform_settings
     pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
     pruebas_cliente.sql                       11 pruebas del flujo del cliente (sin COMMIT)
     pruebas_mecanico.sql                      19 pruebas del flujo del mecánico (sin COMMIT)
+    pruebas_admin.sql                         17 pruebas del flujo del administrador (sin COMMIT)
+    demo_verificar_mecanico.sql, demo_hacer_admin.sql   cambios REALES a mano (sí guardan)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
 ```
 
-## Base de datos: 7 tablas
+## Base de datos: 8 tablas
 
 `profiles` (perfil por usuario de Auth, con rol) · `mechanic_details` · `mechanic_specialties`
-(tabla de relación) · `vehicles` · `service_categories` · `service_requests` (central) · `ratings`.
+(tabla de relación) · `vehicles` · `service_categories` · `service_requests` (central) · `ratings` ·
+`platform_settings` (una fila: comisión %, solo admin).
 
 Estados de una solicitud: `searching` → `assigned` → `on_the_way` → `arrived` → `in_service` →
 `completed`; `cancelled` queda fuera del flujo.
@@ -188,8 +199,7 @@ Si se cambia el SQL, volver a ejecutarlas.
    para cuentas personales nuevas, prueba cerrada con 12 testers durante 14 días antes de publicar.
    Ojo: Google bloquea OAuth dentro de un WebView; en Capacitor habrá que abrir el navegador
    del sistema o usar el plugin nativo de Google, y agregar un cliente OAuth "Android".
-1. Reemplazar el estado en memoria de `AppContext.tsx` por consultas a la base (vehículos,
-   solicitudes, categorías, mecánicos). El login real ya está hecho.
+1. ~~Reemplazar el estado en memoria por consultas a la base~~: **hecho** (módulos 2A, 2B, 2C).
 2. Subir las fotos de la avería a Supabase Storage.
 3. Tiempo real: el cliente ve el cambio de estado sin recargar (`service_requests` ya está en
    la publicación de Realtime).

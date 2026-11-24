@@ -41,19 +41,6 @@ export interface Vehicle {
   plate: string
 }
 
-export interface Mechanic {
-  id: string
-  fullName: string
-  phone: string
-  specialties: CategoryId[]
-  rating: number
-  completedServices: number
-  isVerified: boolean
-  isAvailable: boolean
-  lat: number
-  lng: number
-}
-
 export interface ServiceRequest {
   id: string
   clientId: string

@@ -1,8 +1,20 @@
+// Calificaciones de todos los mecánicos (ADMINISTRADOR), desde Supabase.
+// Sirve para control de calidad: las de 1 o 2 estrellas se marcan en rojo.
 import ReviewList from '../../components/ReviewList'
-import { useApp } from '../../context/AppContext'
+import { useAsyncData } from '../../hooks/useAsyncData'
+import { fetchAllMechanics, fetchAllReviews } from '../../services/admin'
+import { ratingSummary } from '../../utils/ratings'
 
 export default function AdminReviews() {
-  const { mechanicsList, mechanicReviews, mechanicRating } = useApp()
+  const mechanicsQuery = useAsyncData(fetchAllMechanics, [])
+  const reviewsQuery = useAsyncData(fetchAllReviews, [])
+
+  if (mechanicsQuery.loading || reviewsQuery.loading) return <p className="text-slate-500">Cargando…</p>
+  const error = mechanicsQuery.error ?? reviewsQuery.error
+  if (error) return <p className="font-semibold text-danger-500">{error}</p>
+
+  const mechanics = mechanicsQuery.data ?? []
+  const reviews = reviewsQuery.data ?? []
 
   return (
     <>
@@ -11,9 +23,11 @@ export default function AdminReviews() {
         Lo que opinan los clientes de cada mecánico. Las calificaciones de 1 o 2 estrellas se marcan en rojo
         para revisarlas.
       </p>
+      {mechanics.length === 0 && <p className="text-sm text-slate-500">Todavía no hay mecánicos registrados.</p>}
 
-      {mechanicsList.map((mechanic) => {
-        const { average, count } = mechanicRating(mechanic.id)
+      {mechanics.map((mechanic) => {
+        const mine = reviews.filter((r) => r.mechanicId === mechanic.id)
+        const { average, count } = ratingSummary(mine)
         return (
           <section key={mechanic.id} className="space-y-3 rounded-2xl bg-slate-50 p-4">
             <div className="flex items-baseline justify-between">
@@ -22,7 +36,7 @@ export default function AdminReviews() {
                 {average !== null ? `Promedio ${average.toFixed(1)} (${count})` : 'Sin calificaciones'}
               </p>
             </div>
-            <ReviewList reviews={mechanicReviews(mechanic.id)} showService />
+            <ReviewList reviews={mine} showService />
           </section>
         )
       })}

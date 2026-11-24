@@ -12,11 +12,11 @@ import type { CategoryId, Rating, RequestStatus, ServiceRequest } from '../types
 import { throwIfError } from './dbErrors'
 import { supabase } from './supabaseClient'
 
-const COLUMNS =
+export const REQUEST_COLUMNS =
   'id, client_id, category_id, vehicle_id, description, photo_url, lat, lng, status, estimated_price, mechanic_id, created_at'
 
 // Fila de la base (snake_case) -> objeto de la app (camelCase).
-interface RequestRow {
+export interface RequestRow {
   id: string
   client_id: string
   category_id: string
@@ -31,7 +31,7 @@ interface RequestRow {
   created_at: string
 }
 
-function toRequest(row: RequestRow): ServiceRequest {
+export function toRequest(row: RequestRow): ServiceRequest {
   return {
     id: row.id,
     clientId: row.client_id,
@@ -51,7 +51,7 @@ function toRequest(row: RequestRow): ServiceRequest {
 export async function fetchMyRequests(): Promise<ServiceRequest[]> {
   const { data, error } = await supabase
     .from('service_requests')
-    .select(COLUMNS)
+    .select(REQUEST_COLUMNS)
     .order('created_at', { ascending: false }) // las más recientes primero
   throwIfError(error, 'No se pudieron cargar tus solicitudes.')
   return (data ?? []).map(toRequest)
@@ -59,7 +59,7 @@ export async function fetchMyRequests(): Promise<ServiceRequest[]> {
 
 // Devuelve null si no existe O si no es tuya (RLS la oculta: para la app es lo mismo).
 export async function fetchRequest(id: string): Promise<ServiceRequest | null> {
-  const { data, error } = await supabase.from('service_requests').select(COLUMNS).eq('id', id).maybeSingle()
+  const { data, error } = await supabase.from('service_requests').select(REQUEST_COLUMNS).eq('id', id).maybeSingle()
   throwIfError(error, 'No se pudo cargar la solicitud.')
   return data ? toRequest(data) : null
 }
@@ -130,7 +130,7 @@ export async function rateRequest(rating: Rating): Promise<void> {
 export async function fetchOpenRequests(): Promise<ServiceRequest[]> {
   const { data, error } = await supabase
     .from('service_requests')
-    .select(COLUMNS)
+    .select(REQUEST_COLUMNS)
     .eq('status', 'searching')
     .order('created_at', { ascending: true }) // las que más esperan, primero
   throwIfError(error, 'No se pudieron cargar las solicitudes cercanas.')
@@ -141,7 +141,7 @@ export async function fetchOpenRequests(): Promise<ServiceRequest[]> {
 export async function fetchMechanicJobs(mechanicId: string): Promise<ServiceRequest[]> {
   const { data, error } = await supabase
     .from('service_requests')
-    .select(COLUMNS)
+    .select(REQUEST_COLUMNS)
     .eq('mechanic_id', mechanicId)
     .order('created_at', { ascending: false })
   throwIfError(error, 'No se pudieron cargar tus trabajos.')

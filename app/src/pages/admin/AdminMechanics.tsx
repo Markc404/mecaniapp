@@ -1,9 +1,45 @@
+// Verificación de mecánicos (ADMINISTRADOR). Lista real de Supabase.
+// Aprobar o suspender usa la función admin_set_verified: la base revisa que quien la llama sea admin.
+// Un mecánico sin verificar no ve solicitudes ni puede aceptarlas (lo impide RLS, no esta pantalla).
 import { BadgeCheck, Clock } from 'lucide-react'
+import { useState } from 'react'
 import Button from '../../components/Button'
 import { useApp } from '../../context/AppContext'
+import { useAsyncData } from '../../hooks/useAsyncData'
+import { fetchAllMechanics, fetchAllRequests, fetchAllReviews, setMechanicVerified } from '../../services/admin'
+import type { AdminMechanic } from '../../services/admin'
+import { ratingSummary } from '../../utils/ratings'
 
 export default function AdminMechanics() {
-  const { mechanicsList, toggleMechanicVerified, serviceCategories, requests, mechanicRating } = useApp()
+  const { serviceCategories } = useApp()
+  const mechanicsQuery = useAsyncData(fetchAllMechanics, [])
+  const requestsQuery = useAsyncData(fetchAllRequests, [])
+  const reviewsQuery = useAsyncData(fetchAllReviews, [])
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  if (mechanicsQuery.loading) return <p className="text-slate-500">Cargando…</p>
+  const error = mechanicsQuery.error ?? requestsQuery.error ?? reviewsQuery.error
+  if (error) return <p className="font-semibold text-danger-500">{error}</p>
+
+  const mechanics = mechanicsQuery.data ?? []
+  const requests = requestsQuery.data ?? []
+  const reviews = reviewsQuery.data ?? []
+
+  const toggleVerified = async (mechanic: AdminMechanic) => {
+    const verify = !mechanic.isVerified
+    if (!verify && !window.confirm(`¿Suspender a ${mechanic.fullName}? Dejará de recibir solicitudes.`)) return
+    setBusyId(mechanic.id)
+    setActionError(null)
+    try {
+      await setMechanicVerified(mechanic.id, verify)
+      mechanicsQuery.reload() // volver a leer de la base para mostrar el estado real
+    } catch (e) {
+      setActionError((e as Error).message)
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   return (
     <>
@@ -11,10 +47,13 @@ export default function AdminMechanics() {
       <p className="text-sm text-slate-600">
         Un mecánico sin verificar no recibe solicitudes. Así se controla quién puede ofrecer servicios.
       </p>
+      {actionError && <p className="text-sm font-semibold text-danger-500">{actionError}</p>}
+      {mechanics.length === 0 && <p className="text-sm text-slate-500">Todavía no hay mecánicos registrados.</p>}
 
       <section className="space-y-3">
-        {mechanicsList.map((mechanic) => {
+        {mechanics.map((mechanic) => {
           const jobs = requests.filter((r) => r.mechanicId === mechanic.id && r.status === 'completed').length
+          const { average } = ratingSummary(reviews.filter((r) => r.mechanicId === mechanic.id))
           return (
             <article
               key={mechanic.id}
@@ -23,11 +62,12 @@ export default function AdminMechanics() {
               <div>
                 <p className="font-bold text-brand-700">{mechanic.fullName}</p>
                 <p className="text-sm text-slate-500">
-                  {mechanic.phone} ·{' '}
-                  {mechanic.specialties.map((s) => serviceCategories.find((c) => c.id === s)?.name).join(', ')}
+                  {mechanic.phone || 'Sin celular'} ·{' '}
+                  {mechanic.specialties.map((s) => serviceCategories.find((c) => c.id === s)?.name).join(', ') || 'Sin especialidades'}
                 </p>
                 <p className="text-sm text-slate-500">
-                  {jobs} servicio(s) en la plataforma · Calificación {mechanicRating(mechanic.id).average?.toFixed(1) ?? '—'}
+                  {jobs} servicio(s) completado(s) · Calificación {average?.toFixed(1) ?? '—'}
+                  {mechanic.isAvailable && ' · Disponible ahora'}
                 </p>
                 <p
                   className={`mt-1 flex items-center gap-1 text-sm font-semibold ${
@@ -40,9 +80,10 @@ export default function AdminMechanics() {
               </div>
               <Button
                 variant={mechanic.isVerified ? 'danger' : 'primary'}
-                onClick={() => toggleMechanicVerified(mechanic.id)}
+                disabled={busyId !== null}
+                onClick={() => toggleVerified(mechanic)}
               >
-                {mechanic.isVerified ? 'Suspender' : 'Aprobar'}
+                {busyId === mechanic.id ? 'Guardando…' : mechanic.isVerified ? 'Suspender' : 'Aprobar'}
               </Button>
             </article>
           )

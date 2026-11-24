@@ -3,7 +3,7 @@ import { LocateFixed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { SANTA_CRUZ_CENTER } from '../data/mockData'
+import { SANTA_CRUZ_CENTER } from '../data/constants'
 import Button from './Button'
 
 export interface LatLng {
