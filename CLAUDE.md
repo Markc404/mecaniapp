@@ -51,8 +51,19 @@ negociados tipo inDrive, IA.
   - Google Cloud: proyecto `mecaniapp`, cliente OAuth tipo **Aplicación web**. La app queda en
     estado **"Prueba"**: solo entran los correos agregados en Público → Usuarios de prueba (máx. 100).
     Publicarla exige dominio propio, página de inicio y política de privacidad (Fase 11).
-  - **Pendiente, parte 2:** solicitudes, vehículos, categorías y mecánicos siguen en memoria en
-    `src/context/AppContext.tsx` (los comparten todos los usuarios; `currentMechanic` es de demo).
+  - **Parte 2, datos reales, dividida en 3 módulos:**
+    - **2A Cliente: hecho y probado por el Sr. Mark en la app (2026-11-24).** Categorías (desde la base, en
+      `AppContext`), vehículos, crear solicitud, inicio, historial, estado, cancelar y calificar
+      leen/guardan en Supabase vía `src/services/` (`categories`, `vehicles`, `requests`,
+      `mechanics`, `dbErrors`) y el hook `src/hooks/useAsyncData.ts`. El estado se refresca cada
+      15 s (sondeo) hasta que llegue Tiempo real. La foto aún NO se envía (aviso en pantalla).
+      Pruebas: `supabase/pruebas_cliente.sql` (11, sin COMMIT).
+    - **2B Mecánico: pendiente.** Disponible/ubicación, solicitudes cercanas, aceptar, avanzar.
+      Hasta entonces sus pantallas siguen en memoria (`currentMechanic` de demo) y NO ven las
+      solicitudes reales. Ojo: la regla de 10 km NO está en RLS, solo en el frontend
+      (`MECHANIC_SEARCH_RADIUS_KM`); RLS filtra estado, verificado, disponible y especialidad.
+    - **2C Admin: pendiente.** Verificar mecánicos, guardar precios, panel, calificaciones.
+      La comisión (%) no tiene columna en la base: decidir si se guarda o se quita.
 - Fases 5 a 11: pendientes.
 
 ## Tecnologías
@@ -74,7 +85,9 @@ mecaniapp/
                         RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute
     src/pages/          auth/ client/ mechanic/ admin/
     src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (datos, aún en memoria)
-    src/services/       supabaseClient.ts
+    src/services/       supabaseClient.ts, authErrors, dbErrors, categories, vehicles,
+                        requests, mechanics (acceso a Supabase, una tabla por archivo)
+    src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
     src/utils/          distance.ts
     src/data/           mockData.ts  <- datos de demostración, a reemplazar
@@ -87,6 +100,7 @@ mecaniapp/
                                               000300 permisos de tabla (GRANT) para la API,
                                               000400 Google: profiles.onboarded + complete_profile
     pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
+    pruebas_cliente.sql                       11 pruebas del flujo del cliente (sin COMMIT)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
 ```

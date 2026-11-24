@@ -30,7 +30,7 @@ export default function ServiceCard({ category, selected = false, onSelect }: Se
       <span className="text-xl font-bold text-brand-700">{category.name}</span>
       <span className="text-sm text-slate-600">{category.description}</span>
       <span className="text-sm font-semibold text-action-600">
-        Desde Bs {category.basePrice} <span className="font-normal text-slate-400">(demo)</span>
+        Tarifa sugerida: Bs {category.basePrice}
       </span>
     </button>
   )

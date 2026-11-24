@@ -1,30 +1,34 @@
-// Estado global de la app (en memoria). En la Fase 4 se reemplaza por Supabase.
-// Si recargas la página, estos datos se pierden: es normal en esta fase.
-// La sesión del usuario YA NO vive aquí: ahora es real y está en AuthContext.tsx.
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import { categories as seedCategories, mechanics as seedMechanics } from '../data/mockData'
+// Estado global de la app, en transición hacia Supabase (Fase 4, parte 2).
+//   - REAL (Supabase): las categorías de servicio, que se leen de la base al iniciar sesión.
+//     Las pantallas del CLIENTE ya leen y guardan todo en la base (ver src/services/).
+//   - TODAVÍA EN MEMORIA (se pierde al recargar): lo que usan las pantallas del mecánico y del
+//     administrador. Se conecta en los módulos 2B (mecánico) y 2C (administrador).
+// La sesión del usuario no vive aquí: es real y está en AuthContext.tsx.
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { mechanics as seedMechanics } from '../data/mockData'
+import { fetchCategories } from '../services/categories'
 import type {
   CategoryId, Mechanic, Rating, RequestStatus, ServiceCategory, ServiceRequest, Vehicle,
 } from '../types'
+import { useAuth } from './AuthContext'
 
-export interface NewRequestData {
-  categoryId: CategoryId
-  vehicleId: string
-  description: string
-  lat: number
-  lng: number
-  photoUrl: string | null
+// Categorías leídas para un usuario concreto (así no se mezclan entre sesiones).
+interface CategoriesState {
+  userId: string
+  list: ServiceCategory[]
+  error: string | null
 }
 
 interface AppContextValue {
+  // En memoria (mecánico y admin, hasta los módulos 2B y 2C)
   vehicles: Vehicle[]
-  addVehicle: (vehicle: Omit<Vehicle, 'id'>) => Vehicle
   requests: ServiceRequest[]
-  createRequest: (data: NewRequestData) => ServiceRequest
   updateRequestStatus: (id: string, status: RequestStatus) => void
-  // Catálogo de servicios (lo edita el administrador)
+  // Catálogo de servicios: REAL, leído de Supabase
   serviceCategories: ServiceCategory[]
-  updateCategoryPrice: (id: CategoryId, basePrice: number) => void
+  categoriesLoading: boolean
+  categoriesError: string | null
+  updateCategoryPrice: (id: CategoryId, basePrice: number) => void // en memoria hasta el módulo 2C
   // Mecánicos
   mechanicsList: Mechanic[]
   currentMechanic: Mechanic // en la demo, el mecánico que inicia sesión es siempre el primero
@@ -47,41 +51,43 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const { profile } = useAuth()
+  const userId = profile?.id ?? null
+  const [vehicles] = useState<Vehicle[]>([])
   const [requests, setRequests] = useState<ServiceRequest[]>([])
-  const [serviceCategories, setServiceCategories] = useState<ServiceCategory[]>(seedCategories)
+  const [categoriesState, setCategoriesState] = useState<CategoriesState | null>(null)
   const [mechanicsList, setMechanicsList] = useState<Mechanic[]>(seedMechanics)
   const [mechanicAvailable, setMechanicAvailable] = useState(false)
   const [rejectedIds, setRejectedIds] = useState<string[]>([])
   const [ratings, setRatings] = useState<Rating[]>([])
   const [commissionPercent, setCommissionPercent] = useState(10)
 
-  const addVehicle = (vehicle: Omit<Vehicle, 'id'>): Vehicle => {
-    const newVehicle: Vehicle = { ...vehicle, id: crypto.randomUUID() }
-    setVehicles((previous) => [...previous, newVehicle])
-    return newVehicle
-  }
-
-  const createRequest = (data: NewRequestData): ServiceRequest => {
-    const category = serviceCategories.find((c) => c.id === data.categoryId)
-    const newRequest: ServiceRequest = {
-      id: crypto.randomUUID(),
-      ...data,
-      status: 'searching',
-      estimatedPrice: category?.basePrice ?? 0,
-      mechanicId: null,
-      createdAt: new Date().toISOString(),
+  // Leer las categorías de Supabase cada vez que inicia sesión un usuario distinto.
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    fetchCategories()
+      .then((list) => !cancelled && setCategoriesState({ userId, list, error: null }))
+      .catch((error: Error) => !cancelled && setCategoriesState({ userId, list: [], error: error.message }))
+    return () => {
+      cancelled = true
     }
-    setRequests((previous) => [newRequest, ...previous])
-    return newRequest
-  }
+  }, [userId])
+
+  const currentCategories = categoriesState?.userId === userId ? categoriesState : null
+  const serviceCategories = currentCategories?.list ?? []
+  const categoriesLoading = userId !== null && currentCategories === null
+  const categoriesError = currentCategories?.error ?? null
 
   const updateRequestStatus = (id: string, status: RequestStatus) => {
     setRequests((previous) => previous.map((r) => (r.id === id ? { ...r, status } : r)))
   }
 
+  // Solo cambia la copia en memoria; se guardará en la base en el módulo 2C (administrador).
   const updateCategoryPrice = (id: CategoryId, basePrice: number) => {
-    setServiceCategories((previous) => previous.map((c) => (c.id === id ? { ...c, basePrice } : c)))
+    setCategoriesState((previous) =>
+      previous && { ...previous, list: previous.list.map((c) => (c.id === id ? { ...c, basePrice } : c)) },
+    )
   }
 
   const toggleMechanicVerified = (id: string) => {
@@ -123,8 +129,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider
       value={{
-        vehicles, addVehicle, requests, createRequest, updateRequestStatus,
-        serviceCategories, updateCategoryPrice,
+        vehicles, requests, updateRequestStatus,
+        serviceCategories, categoriesLoading, categoriesError, updateCategoryPrice,
         mechanicsList, currentMechanic: mechanicsList[0], toggleMechanicVerified,
         mechanicAvailable, setMechanicAvailable, rejectedIds, rejectRequest, acceptRequest,
         ratings, addRating, mechanicReviews, mechanicRating, commissionPercent, setCommissionPercent,

@@ -1,11 +1,22 @@
+// Estado de una solicitud, visto por el CLIENTE. Todo viene de Supabase:
+//   - la solicitud (RLS: solo si es tuya),
+//   - el mecánico asignado (nombre, celular y promedio calculado en la base),
+//   - la calificación, si ya calificaste.
+// Mientras la solicitud está activa, la pantalla vuelve a consultar la base cada 15 segundos.
+// (En un módulo posterior se reemplaza por "tiempo real": aviso instantáneo de Supabase.)
 import { CheckCircle2, Circle, MessageCircle, Phone } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import RatingStars from '../../components/RatingStars'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
+import { useAsyncData } from '../../hooks/useAsyncData'
+import { fetchAssignedMechanic, phoneLinks } from '../../services/mechanics'
+import { cancelRequest, fetchRating, fetchRequest, rateRequest } from '../../services/requests'
 import type { Rating, RequestStatus } from '../../types'
+
+const REFRESH_MS = 15_000
 
 // Orden normal de una solicitud (el estado "cancelado" queda fuera del flujo).
 const flow: RequestStatus[] = ['searching', 'assigned', 'on_the_way', 'arrived', 'in_service', 'completed']
@@ -20,17 +31,41 @@ const flowLabels: Record<RequestStatus, string> = {
 }
 
 export default function RequestStatusPage() {
-  const { id } = useParams()
-  const { requests, updateRequestStatus, ratings, addRating, serviceCategories, mechanicsList, mechanicRating } = useApp()
+  const { id = '' } = useParams()
+  const { serviceCategories } = useApp()
+  const requestQuery = useAsyncData(() => fetchRequest(id), [id])
+  const request = requestQuery.data
+  const mechanicId = request?.mechanicId ?? null
+  const isFinished = request?.status === 'completed' || request?.status === 'cancelled'
+
+  const mechanicQuery = useAsyncData(
+    () => (mechanicId ? fetchAssignedMechanic(mechanicId) : Promise.resolve(null)),
+    [mechanicId],
+  )
+  const ratingQuery = useAsyncData(
+    () => (request?.status === 'completed' ? fetchRating(id) : Promise.resolve(null)),
+    [id, request?.status],
+  )
+
   const [score, setScore] = useState(0)
   const [comment, setComment] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const request = requests.find((r) => r.id === id)
+  // Volver a consultar cada 15 s mientras la solicitud siga activa.
+  const reloadRequest = requestQuery.reload
+  useEffect(() => {
+    if (!request || isFinished) return
+    const timer = setInterval(reloadRequest, REFRESH_MS)
+    return () => clearInterval(timer) // al salir de la pantalla, dejar de consultar
+  }, [request, isFinished, reloadRequest])
 
+  if (requestQuery.loading) return <p className="text-slate-500">Cargando…</p>
+  if (requestQuery.error) return <p className="font-semibold text-danger-500">{requestQuery.error}</p>
   if (!request) {
     return (
       <div className="space-y-3">
-        <p>No encontramos esa solicitud (se pierden al recargar la página en esta fase).</p>
+        <p>No encontramos esa solicitud.</p>
         <Link to="/cliente" className="font-semibold text-action-600">Volver al inicio</Link>
       </div>
     )
@@ -38,19 +73,33 @@ export default function RequestStatusPage() {
 
   const category = serviceCategories.find((c) => c.id === request.categoryId)
   const currentIndex = flow.indexOf(request.status) // -1 si está cancelada
-  const nextStatus = currentIndex >= 0 ? flow[currentIndex + 1] : undefined
+  // La base solo deja cancelar mientras se busca mecánico o recién asignado.
   const canCancel = request.status === 'searching' || request.status === 'assigned'
-  const existingRating = ratings.find((rt) => rt.requestId === request.id)
+  const mechanic = mechanicQuery.data
+  const existingRating = ratingQuery.data
 
-  // Mecánico real asignado; si el estado se simuló, usamos uno de ejemplo.
-  const assignedMechanic = mechanicsList.find((m) => m.id === request.mechanicId)
-  const isDemoMechanic = !assignedMechanic
-  const mechanic = assignedMechanic ?? (currentIndex > 0 ? mechanicsList[0] : null)
+  const runAction = async (action: () => Promise<void>, after: () => void) => {
+    setBusy(true)
+    setActionError(null)
+    try {
+      await action()
+      after()
+    } catch (error) {
+      setActionError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCancel = () => {
+    if (!window.confirm('¿Seguro que quieres cancelar la solicitud?')) return
+    runAction(() => cancelRequest(request.id), requestQuery.reload)
+  }
 
   const submitRating = () => {
     if (score === 0) return
     const rating: Rating = { requestId: request.id, score: score as Rating['score'], comment: comment.trim() }
-    addRating(rating)
+    runAction(() => rateRequest(rating), ratingQuery.reload)
   }
 
   return (
@@ -58,7 +107,8 @@ export default function RequestStatusPage() {
       <section className="space-y-2">
         <h1 className="text-2xl font-extrabold text-brand-700">{category?.name}</h1>
         <StatusBadge status={request.status} />
-        <p className="text-slate-600">Tarifa sugerida: Bs {request.estimatedPrice} (demo)</p>
+        {/* El precio lo fijó el servidor al crear la solicitud (trigger prepare_new_request). */}
+        <p className="text-slate-600">Tarifa sugerida: Bs {request.estimatedPrice}</p>
       </section>
 
       <ol className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
@@ -73,21 +123,28 @@ export default function RequestStatusPage() {
         })}
       </ol>
 
+      {request.status === 'searching' && (
+        <p className="rounded-2xl bg-brand-100 p-4 text-sm text-brand-700">
+          Estamos avisando a los mecánicos verificados y disponibles cerca de ti. Esta pantalla se
+          actualiza sola cada 15 segundos.
+        </p>
+      )}
+
       {mechanic && request.status !== 'cancelled' && (
         <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
-          {isDemoMechanic && (
-            <p className="text-xs font-semibold uppercase text-amber-700">Mecánico de ejemplo (demo)</p>
-          )}
           <p className="text-lg font-bold text-brand-700">{mechanic.fullName}</p>
           <p className="text-sm text-slate-500">
-            Calificación {(mechanicRating(mechanic.id).average ?? mechanic.rating).toFixed(1)} · {mechanic.completedServices} servicios · Verificado
+            {mechanic.ratingAverage !== null
+              ? `Calificación ${mechanic.ratingAverage.toFixed(1)} (${mechanic.ratingCount})`
+              : 'Todavía sin calificaciones'}{' '}
+            · Verificado
           </p>
           <div className="grid grid-cols-2 gap-3">
-            <a href={`tel:${mechanic.phone}`}
+            <a href={phoneLinks(mechanic.phone).call}
               className="flex items-center justify-center gap-2 rounded-2xl bg-brand-700 py-3 font-semibold text-white">
               <Phone size={20} /> Llamar
             </a>
-            <a href={`https://wa.me/${mechanic.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer"
+            <a href={phoneLinks(mechanic.phone).whatsapp} target="_blank" rel="noreferrer"
               className="flex items-center justify-center gap-2 rounded-2xl bg-ok-500 py-3 font-semibold text-white">
               <MessageCircle size={20} /> WhatsApp
             </a>
@@ -95,13 +152,15 @@ export default function RequestStatusPage() {
         </section>
       )}
 
+      {actionError && <p className="text-sm font-semibold text-danger-500">{actionError}</p>}
+
       {canCancel && (
-        <Button variant="danger" fullWidth onClick={() => updateRequestStatus(request.id, 'cancelled')}>
+        <Button variant="danger" fullWidth disabled={busy} onClick={handleCancel}>
           Cancelar solicitud
         </Button>
       )}
 
-      {request.status === 'completed' && (
+      {request.status === 'completed' && !ratingQuery.loading && (
         <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
           {existingRating ? (
             <>
@@ -119,22 +178,10 @@ export default function RequestStatusPage() {
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
-              <Button fullWidth disabled={score === 0} onClick={submitRating}>Enviar calificación</Button>
+              <Button fullWidth disabled={score === 0 || busy} onClick={submitRating}>Enviar calificación</Button>
             </>
           )}
         </section>
-      )}
-
-      {nextStatus && (
-        <div className="rounded-2xl border-2 border-dashed border-amber-400 p-4">
-          <p className="mb-2 text-sm text-amber-800">
-            SIMULACIÓN (solo demostración): en la app real, el mecánico cambia este estado desde su panel.
-            Para probar el flujo real, entra como Mecánico.
-          </p>
-          <Button variant="secondary" fullWidth onClick={() => updateRequestStatus(request.id, nextStatus)}>
-            Simular: {flowLabels[nextStatus]}
-          </Button>
-        </div>
       )}
     </>
   )

@@ -1,27 +1,10 @@
 // DATOS DE DEMOSTRACIÓN: no vienen de ninguna base de datos real.
-// Se reemplazarán por datos de Supabase en la Fase 4.
-import type { Mechanic, ServiceCategory } from '../types'
+// Las categorías ya NO están aquí: se leen de Supabase (src/services/categories.ts).
+// Los mecánicos de ejemplo se reemplazan en los módulos 2B y 2C.
+import type { Mechanic } from '../types'
 
 // Centro de Santa Cruz de la Sierra (Plaza 24 de Septiembre), punto de referencia.
 export const SANTA_CRUZ_CENTER = { lat: -17.7834, lng: -63.1821 }
-
-// Los precios son valores de ejemplo; el administrador los podrá editar.
-export const categories: ServiceCategory[] = [
-  {
-    id: 'tire',
-    name: 'Llanta',
-    description: 'Tu llanta se pinchó o reventó y no puedes continuar.',
-    services: ['Cambio de llanta', 'Reparación de pinchazo'],
-    basePrice: 80,
-  },
-  {
-    id: 'battery',
-    name: 'Batería',
-    description: 'Tu vehículo no arranca por batería descargada.',
-    services: ['Auxilio de batería', 'Puente de batería'],
-    basePrice: 70,
-  },
-]
 
 export const mechanics: Mechanic[] = [
   {

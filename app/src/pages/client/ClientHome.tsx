@@ -4,11 +4,15 @@ import RequestListItem from '../../components/RequestListItem'
 import ServiceCard from '../../components/ServiceCard'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
+import { useAsyncData } from '../../hooks/useAsyncData'
+import { fetchMyRequests } from '../../services/requests'
 
 export default function ClientHome() {
-  const { requests, serviceCategories } = useApp()
+  const { serviceCategories, categoriesLoading, categoriesError } = useApp()
   const { profile } = useAuth()
   const navigate = useNavigate()
+  // Solicitudes reales del cliente, leídas de Supabase (RLS: solo las suyas).
+  const requests = useAsyncData(fetchMyRequests, [])
 
   return (
     <>
@@ -23,6 +27,8 @@ export default function ClientHome() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Servicios disponibles</h2>
+        {categoriesLoading && <p className="text-sm text-slate-500">Cargando servicios…</p>}
+        {categoriesError && <p className="text-sm font-semibold text-danger-500">{categoriesError}</p>}
         {serviceCategories.map((category) => (
           <ServiceCard
             key={category.id}
@@ -34,11 +40,10 @@ export default function ClientHome() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Solicitudes recientes</h2>
-        {requests.length === 0 ? (
-          <p className="text-sm text-slate-500">Aún no tienes solicitudes.</p>
-        ) : (
-          requests.slice(0, 3).map((request) => <RequestListItem key={request.id} request={request} />)
-        )}
+        {requests.loading && <p className="text-sm text-slate-500">Cargando…</p>}
+        {requests.error && <p className="text-sm font-semibold text-danger-500">{requests.error}</p>}
+        {requests.data?.length === 0 && <p className="text-sm text-slate-500">Aún no tienes solicitudes.</p>}
+        {requests.data?.slice(0, 3).map((request) => <RequestListItem key={request.id} request={request} />)}
       </section>
     </>
   )
