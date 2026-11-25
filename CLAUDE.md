@@ -217,8 +217,14 @@ Si se cambia el SQL, volver a ejecutarlas.
    apple), registro del service worker en `src/main.tsx` **solo en producción** (`npm run build` +
    `npm run preview`; con `npm run dev` no se registra). Al cambiar `sw.js`, subir `CACHE` (v1→v2).
    El navegador integrado de Claude no admite service workers: verificar en Chrome (F12 →
-   Application). **Siguiente:** publicar en internet con HTTPS (Vercel o Netlify, gratis) para
-   instalarla en el celular; agregar esa URL en Google Cloud (orígenes) y en Supabase (Redirect URLs).
+   Application). **Siguiente: publicar en Vercel (en curso).** `app/vercel.json` ya está: reenvía
+   toda ruta a `index.html` (rutas de React) y sirve `sw.js` sin caché. Plan: subir el código a
+   GitHub (`origin` = github.com/Markc404/mecaniapp; `main` está atrasada) → Vercel importa el repo
+   con **Root Directory = `app`** y las 2 variables `VITE_SUPABASE_URL` y
+   `VITE_SUPABASE_PUBLISHABLE_KEY` → agregar `https://<dominio>.vercel.app/**` en Supabase
+   (Authentication → URL Configuration → Redirect URLs). En Google Cloud NO hace falta cambiar
+   nada: el URI de redirección de Google es el de Supabase, no el de la app.
+   Build de producción probado con `npm run preview` (config `mecaniapp-produccion` en launch.json).
    **Play Store queda para DESPUÉS de la defensa**, envolviendo esta misma app con Capacitor
    (no reescribir en Expo/Flutter). Motivos: cuenta de desarrollador de 25 USD con tarjeta y,
    para cuentas personales nuevas, prueba cerrada con 12 testers durante 14 días antes de publicar.
