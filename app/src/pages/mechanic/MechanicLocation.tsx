@@ -4,6 +4,7 @@
 import { MapPin } from 'lucide-react'
 import { useState } from 'react'
 import Button from '../../components/Button'
+import { MECHANIC_SEARCH_RADIUS_KM } from '../../data/constants'
 import MapPicker, { type LatLng } from '../../components/MapPicker'
 import { saveLocation } from '../../services/mechanicDetails'
 
@@ -52,7 +53,8 @@ export default function MechanicLocation({ mechanicId, saved, onSaved }: Mechani
     <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
       <h2 className="text-lg font-bold">¿Dónde estás?</h2>
       <p className="text-sm text-slate-500">
-        Con este punto calculamos qué solicitudes están a 10 km o menos. Márcalo de nuevo si te mueves.
+        Con este punto calculamos qué solicitudes están a {MECHANIC_SEARCH_RADIUS_KM} km o menos. Márcalo de
+        nuevo si te mueves.
       </p>
       <MapPicker value={draft} onChange={setDraft} hint="Toca el mapa para marcar dónde estás." />
       {error && <p className="text-sm font-semibold text-danger-500">{error}</p>}

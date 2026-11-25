@@ -66,7 +66,7 @@ negociados tipo inDrive, IA.
       `profiles`, y funciones de mecánico al final de `requests.ts`; `fetchVehicle` en `vehicles.ts`.
       "Rechazar" NO toca la base: solo oculta la solicitud en ese navegador
       (`src/utils/rejectedRequests.ts`, localStorage). Se actualiza con Tiempo real.
-      Ojo: la regla de 10 km NO está en RLS, solo en el frontend (`MECHANIC_SEARCH_RADIUS_KM`);
+      Ojo: la regla de distancia (5 km desde 2026-11-25; antes 10) NO está en RLS, solo en el frontend (`MECHANIC_SEARCH_RADIUS_KM`);
       RLS filtra estado, verificado, disponible y especialidad. Tampoco la base impide que un
       mecánico acepte 2 trabajos a la vez (solo la pantalla lo evita).
       **Para probarlo, el mecánico debe estar verificado**; hasta 2C, por SQL (`supabase/demo_verificar_mecanico.sql`; David ya está verificado).
@@ -130,7 +130,7 @@ mecaniapp/
     src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
     src/utils/          distance.ts, rejectedRequests.ts, ratings.ts
-    src/data/           constants.ts (centro de Santa Cruz y radio de 10 km)
+    src/data/           constants.ts (centro de Santa Cruz y radio de 5 km)
     .env.local          claves de Supabase (NO subir a GitHub)
   supabase/
     01_schema.sql, 02_security.sql           versión legible, para la documentación
@@ -175,7 +175,7 @@ Esto es lo más defendible del proyecto. **No moverlo al frontend.**
 - Permisos por columna: nadie puede cambiarse el rol ni auto-verificarse. El cliente solo puede
   pasar su solicitud a `cancelled`.
 - Regla de despacho (conjunción lógica): la solicitud es visible si está `searching` **Y** el
-  mecánico está verificado **Y** disponible **Y** tiene la especialidad **Y** está a 10 km o menos.
+  mecánico está verificado **Y** disponible **Y** tiene la especialidad **Y** está a 5 km o menos (0 ≤ distancia ≤ 5 km).
 - El rol `admin` **no** se puede elegir al registrarse; se asigna a mano por SQL.
 
 Las 31 pruebas de `supabase/pruebas_seguridad.py` cubren todo lo anterior contra un PostgreSQL real.
@@ -217,7 +217,12 @@ Si se cambia el SQL, volver a ejecutarlas.
    apple), registro del service worker en `src/main.tsx` **solo en producción** (`npm run build` +
    `npm run preview`; con `npm run dev` no se registra). Al cambiar `sw.js`, subir `CACHE` (v1→v2).
    El navegador integrado de Claude no admite service workers: verificar en Chrome (F12 →
-   Application). **Siguiente: publicar en Vercel (en curso).** `app/vercel.json` ya está: reenvía
+   Application). **Publicada en Vercel (2026-11-25): https://mecaniapp-ochre.vercel.app** (proyecto
+   `mecaniapp`, equipo Hobby de la cuenta del Sr. Mark; cada push a `main` republica solo).
+   Variables en Vercel como "Config" (no son secretas: todo `VITE_` va dentro del JS). Trampa: las
+   variables nuevas solo se aplican tras **Redeploy**; sin ellas la página queda en blanco con
+   "Faltan las variables de Supabase". Redirect URL `https://mecaniapp-ochre.vercel.app/**` ya agregada en Supabase (junto a la de localhost). **Pendiente:** probar Google en la versión publicada e instalar en el celular.
+   Detalle de cómo se hizo: `app/vercel.json` ya está: reenvía
    toda ruta a `index.html` (rutas de React) y sirve `sw.js` sin caché. Plan: subir el código a
    GitHub (`origin` = github.com/Markc404/mecaniapp; `main` está atrasada) → Vercel importa el repo
    con **Root Directory = `app`** y las 2 variables `VITE_SUPABASE_URL` y

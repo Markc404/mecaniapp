@@ -4,7 +4,7 @@
 // Recordatorio de seguridad (vive en la base, no aquí):
 //   - RLS: el cliente solo ve sus propias solicitudes.
 //   - RLS: el mecánico ve las suyas y las que buscan mecánico, solo si está verificado Y
-//     disponible Y tiene la especialidad. (La regla de 10 km se aplica en la pantalla.)
+//     disponible Y tiene la especialidad. (La regla de distancia, 5 km, se aplica en la pantalla.)
 //   - Trigger prepare_new_request: al crear, el servidor fija cliente, estado y PRECIO.
 //   - Política "el cliente solo puede cancelar": el único cambio de estado permitido al cliente.
 //   - El mecánico NO hace UPDATE directo: usa las funciones accept_request y advance_request.

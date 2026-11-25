@@ -2,7 +2,7 @@
 //   - sus datos (verificado, disponible, ubicación, especialidades): mechanic_details
 //   - sus trabajos (en curso y completados) y su calificación promedio
 //   - las solicitudes que buscan mecánico (RLS ya filtra estado, verificado, disponible y especialidad)
-// La pantalla agrega la última condición: a 10 km o menos (fórmula de Haversine).
+// La pantalla agrega la última condición: a MECHANIC_SEARCH_RADIUS_KM (5 km) o menos (fórmula de Haversine).
 // Tiempo real: cuando llega una solicitud nueva (o cambia una suya), Supabase avisa al instante y la
 // lista se vuelve a leer. Respaldo: cada 60 s (por ejemplo, para quitar las que tomó otro mecánico).
 import { useState } from 'react'
@@ -61,7 +61,8 @@ export default function MechanicDashboard() {
   const myLocation = status.lat !== null && status.lng !== null ? { lat: status.lat, lng: status.lng } : null
 
   // Regla de despacho (conjunción lógica). La base ya exigió: estado "buscando" Y verificado Y
-  // disponible Y especialidad. Aquí se agrega: Y no la rechacé Y está a 10 km o menos.
+  // disponible Y especialidad. Aquí se agrega: Y no la rechacé Y está a 5 km o menos.
+  // (La distancia nunca es negativa, así que "<= 5" ya significa "entre 0 y 5 km".)
   const nearby = myLocation
     ? (openQuery.data ?? [])
         .map((request) => ({
