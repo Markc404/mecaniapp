@@ -121,6 +121,25 @@ negociados tipo inDrive, IA.
     filtros de solicitudes en el admin; el admin no puede cancelar una solicitud trabada;
     estadísticas por categoría/día/zona; seguimiento de posición en vivo (fuera del MVP).
 
+  - **Avisos push al mecánico: hechos, falta prueba del Sr. Mark en el celular (2026-11-29).**
+    El mecánico toca "Activar avisos" (`pages/mechanic/PushCard.tsx`, `services/push.ts`); su
+    suscripción Web Push se guarda en `push_subscriptions` (función `save_push_subscription`, solo
+    mecánicos). Al crear una solicitud, el trigger `notify_nearby_mechanics` llama con **pg_net** a la
+    **Edge Function `notify-mechanics`** (`supabase/functions/notify-mechanics/index.ts`, Deno,
+    `npm:web-push` + `npm:postgres` con `SUPABASE_DB_URL`), con un secreto compartido guardado en
+    **Vault** (`notify_webhook_secret`). La función pide a la base `mechanics_to_notify(request)` (MISMA
+    regla de despacho que RLS + sin trabajo en curso + con avisos) y envía el push; borra suscripciones
+    muertas (404/410). `public/sw.js` (CACHE v2) muestra la notificación (sonido del sistema, vibración,
+    `requireInteraction`) y al tocarla abre `/mecanico/solicitud/<id>`. Al cerrar sesión se desvincula
+    el teléfono (`forgetPushForThisPhone`). Clave pública VAPID en `src/data/constants.ts` (pública por
+    diseño); privada y secreto en `supabase secrets` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+    `NOTIFY_WEBHOOK_SECRET`), **nunca en el repo**. Si se rotan, actualizar también el secreto de Vault.
+    Desplegar: `npx supabase functions deploy notify-mechanics --no-verify-jwt --use-api --yes`
+    (`secrets set` también exige `--yes`). Solo funciona en la versión publicada (el service worker no
+    se registra con `npm run dev`); en iPhone, solo con iOS 16.4+ y la app agregada a inicio.
+    Probado: función rechaza sin secreto (401); base → Vault → pg_net → función responde 200;
+    `supabase/pruebas_avisos.sql` (13, sin COMMIT). Total: **108 pruebas SQL**.
+
 ### Fases 5 a 11, tal como las pide la universidad
 
 Lo que cada fase debe entregar (del prompt maestro del autor) y cómo está hoy:
@@ -135,7 +154,7 @@ Lo que cada fase debe entregar (del prompt maestro del autor) y cómo está hoy:
 - **Fase 8 — Administración.** Panel, usuarios, mecánicos, solicitudes, estadísticas, verificación
   y supervisión. **Hecha.**
 - **Fase 9 — Pruebas.** Funcionales, de navegación, validación de formularios, de roles, de
-  seguridad, en móvil y corrección de errores. **Parcial:** hay **95 pruebas SQL** que SÍ corren contra Supabase
+  seguridad, en móvil y corrección de errores. **Parcial:** hay **108 pruebas SQL** que SÍ corren contra Supabase
   (`supabase/pruebas_*.sql`; las 31 de `pruebas_seguridad.py` no corren en esta PC); falta el
   recorrido completo de la aplicación con los tres roles y desde el celular.
 - **Fase 10 — IA e innovación.** Evaluar asistente de diagnóstico preliminar, clasificación de
@@ -174,7 +193,7 @@ mecaniapp/
     src/pages/          auth/ client/ mechanic/ admin/
     src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (categorías reales)
     src/services/       supabaseClient.ts, authErrors, dbErrors, categories, vehicles,
-                        requests, mechanics, mechanicDetails, profiles, admin, photos
+                        requests, mechanics, mechanicDetails, profiles, admin, photos, push
                         (acceso a Supabase, una tabla por archivo)
     src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
@@ -191,23 +210,26 @@ mecaniapp/
                                               000500 comisión: tabla platform_settings,
                                               000600 fotos: bucket request-photos + políticas,
                                               000700 reglas en la base (radio, un trabajo, perfil
-                                              profesional, suspensión, descripción ≤ 500)
+                                              profesional, suspensión, descripción ≤ 500),
+                                              000800 avisos push (push_subscriptions, pg_net, trigger)
+    functions/notify-mechanics/               Edge Function que envía los avisos push
     pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
     pruebas_cliente.sql                       11 pruebas del flujo del cliente (sin COMMIT)
     pruebas_mecanico.sql                      19 pruebas del flujo del mecánico (sin COMMIT)
     pruebas_admin.sql                         17 pruebas del flujo del administrador (sin COMMIT)
     pruebas_fotos.sql                         12 pruebas de las fotos en Storage (sin COMMIT)
     pruebas_reglas.sql                        26 pruebas de la migración 000700 (sin COMMIT)
+    pruebas_avisos.sql                        13 pruebas de los avisos push (sin COMMIT)
     demo_verificar_mecanico.sql, demo_hacer_admin.sql   cambios REALES a mano (sí guardan)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
 ```
 
-## Base de datos: 8 tablas
+## Base de datos: 9 tablas
 
 `profiles` (perfil por usuario de Auth, con rol) · `mechanic_details` · `mechanic_specialties`
 (tabla de relación) · `vehicles` · `service_categories` · `service_requests` (central) · `ratings` ·
-`platform_settings` (una fila: comisión %, solo admin).
+`platform_settings` (una fila: comisión % y radio, solo admin) · `push_subscriptions` (avisos push).
 
 Estados de una solicitud: `searching` → `assigned` → `on_the_way` → `arrived` → `in_service` →
 `completed`; `cancelled` queda fuera del flujo.

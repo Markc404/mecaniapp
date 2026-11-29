@@ -1,10 +1,11 @@
 // Service worker de MecaniApp: un programa que el navegador ejecuta "detrás" de la página.
-// Hace dos cosas:
+// Hace tres cosas:
 //   1. Guarda una copia de la app (HTML, JS, CSS, íconos) para que abra rápido, incluso con mala señal.
 //   2. NUNCA guarda los datos de Supabase ni los mapas: esos siempre se piden en vivo a internet,
 //      para que nadie vea una solicitud o un estado viejo.
+//   3. Recibe los AVISOS PUSH del mecánico (nueva solicitud cerca), aunque la app esté cerrada.
 // Si cambias este archivo, sube el número de versión para que los celulares tomen la nueva copia.
-const CACHE = 'mecaniapp-v1'
+const CACHE = 'mecaniapp-v2' // v2: avisos push
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
 
 // 1. INSTALACIÓN: guardar lo mínimo para arrancar la app.
@@ -59,4 +60,44 @@ self.addEventListener('fetch', (event) => {
       ),
     )
   }
+})
+
+// 4. AVISO PUSH: llega desde la Edge Function "notify-mechanics" (Supabase).
+//    El sistema operativo lo muestra con su sonido y vibración, aunque la app esté cerrada.
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data ? event.data.text() : '' }
+  }
+  const title = data.title || 'MecaniApp'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || 'Tienes una nueva solicitud de auxilio cerca.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag, // una sola notificación por solicitud
+      renotify: true, // si se repite, vuelve a sonar
+      requireInteraction: true, // queda en pantalla hasta que el mecánico la toque o la descarte
+      vibrate: [300, 150, 300, 150, 300], // vibra 3 veces (Android)
+      data: { url: data.url || '/mecanico' },
+    }),
+  )
+})
+
+// 5. TOCAR EL AVISO: abre la solicitud. Si la app ya está abierta, la reutiliza en vez de abrir otra.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || '/mecanico'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin)
+      if (open) {
+        open.focus()
+        return open.navigate(url)
+      }
+      return self.clients.openWindow(url)
+    }),
+  )
 })

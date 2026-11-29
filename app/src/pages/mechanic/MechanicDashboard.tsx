@@ -22,6 +22,7 @@ import { fetchMechanicJobs, fetchOpenRequests } from '../../services/requests'
 import { calculateDistanceKm } from '../../utils/distance'
 import { getRejectedIds } from '../../utils/rejectedRequests'
 import MechanicLocation from './MechanicLocation'
+import PushCard from './PushCard'
 
 export default function MechanicDashboard() {
   const { profile } = useAuth()
@@ -136,6 +137,9 @@ export default function MechanicDashboard() {
         </button>
       </section>
       {actionError && <p className="text-sm font-semibold text-danger-500">{actionError}</p>}
+
+      {/* Avisos push: el teléfono suena y vibra con cada solicitud cercana, aunque la app esté cerrada. */}
+      <PushCard />
 
       {!isProfessionalProfileComplete(status) && (
         <Link to="/mecanico/perfil" className="block rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800">

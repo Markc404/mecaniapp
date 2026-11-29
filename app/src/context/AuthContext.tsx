@@ -4,6 +4,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { authErrorMessage } from '../services/authErrors'
+import { forgetPushForThisPhone } from '../services/push'
 import { supabase } from '../services/supabaseClient'
 import type { Profile, UserRole } from '../types'
 
@@ -159,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
+    await forgetPushForThisPhone() // antes de salir (todavía con sesión): este teléfono deja de recibir avisos de esta cuenta
     const { error } = await supabase.auth.signOut()
     if (error) console.error('Error al cerrar sesión:', error)
   }
