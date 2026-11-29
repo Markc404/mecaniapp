@@ -1,28 +1,32 @@
-// Tarifas y comisión (ADMINISTRADOR). Se guardan en Supabase:
+// Tarifas y configuración (ADMINISTRADOR). Se guardan en Supabase:
 //   - precio de cada categoría -> service_categories.base_price (política: solo admin edita)
 //   - comisión (%)             -> platform_settings.commission_percent (solo admin lee y edita)
+//   - radio de búsqueda (km)   -> platform_settings.search_radius_km (lo aplica RLS al instante)
 // El precio nuevo se aplica a las solicitudes NUEVAS: el trigger prepare_new_request lo copia al
 // crear cada solicitud, así que las ya creadas conservan su precio.
 import { useState } from 'react'
 import Button from '../../components/Button'
 import { useApp } from '../../context/AppContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
-import { fetchCommissionPercent, updateCategoryPrice, updateCommissionPercent } from '../../services/admin'
+import {
+  fetchPlatformSettings, updateCategoryPrice, updateCommissionPercent, updateSearchRadiusKm,
+} from '../../services/admin'
 import type { ServiceCategory } from '../../types'
 
 const inputClass = 'w-28 rounded-xl border border-slate-300 p-3 text-right text-lg font-bold'
 
 export default function AdminRates() {
   const { serviceCategories, categoriesLoading, categoriesError, reloadCategories } = useApp()
-  const commissionQuery = useAsyncData(fetchCommissionPercent, [])
+  const settingsQuery = useAsyncData(fetchPlatformSettings, [])
 
-  if (categoriesLoading || commissionQuery.loading) return <p className="text-slate-500">Cargando…</p>
-  const error = categoriesError ?? commissionQuery.error
+  if (categoriesLoading || settingsQuery.loading) return <p className="text-slate-500">Cargando…</p>
+  const error = categoriesError ?? settingsQuery.error
+  const settings = settingsQuery.data
   if (error) return <p className="font-semibold text-danger-500">{error}</p>
 
   return (
     <>
-      <h1 className="text-2xl font-extrabold text-brand-700">Tarifas y comisión</h1>
+      <h1 className="text-2xl font-extrabold text-brand-700">Tarifas y configuración</h1>
       <p className="text-sm text-slate-600">
         Los precios no están fijos en el código: se editan desde aquí y se guardan en la base. El cambio se
         aplica a las solicitudes nuevas, no a las ya creadas.
@@ -35,11 +39,28 @@ export default function AdminRates() {
         ))}
       </section>
 
-      <CommissionRow
-        key={commissionQuery.data}
-        saved={commissionQuery.data ?? 0}
-        onSaved={commissionQuery.reload}
-      />
+      {settings && (
+        <>
+          <SettingRow
+            key={`comision-${settings.commissionPercent}`}
+            title="Comisión de la plataforma"
+            help="Porcentaje que MecaniApp cobraría sobre cada servicio completado. Por ahora solo se usa para el cálculo estimado del resumen: la app todavía no procesa pagos."
+            unit="%" min={0} max={100}
+            saved={settings.commissionPercent}
+            save={updateCommissionPercent}
+            onSaved={settingsQuery.reload}
+          />
+          <SettingRow
+            key={`radio-${settings.searchRadiusKm}`}
+            title="Radio de búsqueda de los mecánicos"
+            help="Un mecánico solo ve (y puede aceptar) solicitudes a esta distancia o menos de su ubicación. Lo aplica la base de datos en cuanto se guarda."
+            unit="km" min={1} max={50}
+            saved={settings.searchRadiusKm}
+            save={updateSearchRadiusKm}
+            onSaved={settingsQuery.reload}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -89,20 +110,32 @@ function PriceRow({ category, onSaved }: { category: ServiceCategory; onSaved: (
   )
 }
 
-function CommissionRow({ saved, onSaved }: { saved: number; onSaved: () => void }) {
+interface SettingRowProps {
+  title: string
+  help: string
+  unit: string
+  min: number
+  max: number
+  saved: number
+  save: (value: number) => Promise<void>
+  onSaved: () => void
+}
+
+// Un valor numérico de la configuración (comisión o radio) con su botón Guardar.
+function SettingRow({ title, help, unit, min, max, saved, save, onSaved }: SettingRowProps) {
   const [text, setText] = useState(String(saved))
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const value = parseWhole(text, 0, 100)
+  const value = parseWhole(text, min, max)
   const changed = value !== null && value !== saved
 
-  const save = async () => {
+  const handleSave = async () => {
     if (value === null) return
     setBusy(true)
     setMessage(null)
     try {
-      await updateCommissionPercent(value)
-      onSaved()
+      await save(value)
+      onSaved() // al recargar, cambia la key y la fila se reinicia con el valor guardado
     } catch (e) {
       setMessage((e as Error).message)
       setBusy(false)
@@ -111,17 +144,14 @@ function CommissionRow({ saved, onSaved }: { saved: number; onSaved: () => void 
 
   return (
     <section className="space-y-2 rounded-2xl bg-white p-4 shadow-sm">
-      <p className="font-bold text-brand-700">Comisión de la plataforma</p>
-      <p className="text-sm text-slate-500">
-        Porcentaje que MecaniApp cobraría sobre cada servicio completado. Por ahora solo se usa para el
-        cálculo estimado del resumen: la app todavía no procesa pagos.
-      </p>
+      <p className="font-bold text-brand-700">{title}</p>
+      <p className="text-sm text-slate-500">{help}</p>
       <div className="flex items-center gap-2">
-        <input type="number" min={0} max={100} value={text} onChange={(e) => setText(e.target.value)} className={inputClass} />
-        <span className="font-semibold text-slate-500">%</span>
-        <Button disabled={!changed || busy} onClick={save}>{busy ? 'Guardando…' : 'Guardar'}</Button>
+        <input type="number" min={min} max={max} value={text} onChange={(e) => setText(e.target.value)} className={inputClass} />
+        <span className="font-semibold text-slate-500">{unit}</span>
+        <Button disabled={!changed || busy} onClick={handleSave}>{busy ? 'Guardando…' : 'Guardar'}</Button>
       </div>
-      {value === null && <p className="text-sm text-danger-500">Escribe un porcentaje entero entre 0 y 100.</p>}
+      {value === null && <p className="text-sm text-danger-500">Escribe un número entero entre {min} y {max}.</p>}
       {message && <p className="text-sm font-semibold text-danger-500">{message}</p>}
     </section>
   )

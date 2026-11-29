@@ -8,13 +8,13 @@ import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { useLiveRequests } from '../../hooks/useLiveRequests'
-import { fetchAllMechanics, fetchAllRequests, fetchCommissionPercent } from '../../services/admin'
+import { fetchAllMechanics, fetchAllRequests, fetchPlatformSettings } from '../../services/admin'
 
 export default function AdminDashboard() {
   const { serviceCategories } = useApp()
   const requestsQuery = useAsyncData(fetchAllRequests, [])
   const mechanicsQuery = useAsyncData(fetchAllMechanics, [])
-  const commissionQuery = useAsyncData(fetchCommissionPercent, [])
+  const commissionQuery = useAsyncData(fetchPlatformSettings, [])
   const live = useLiveRequests({ key: 'resumen-admin', enabled: true, onChange: requestsQuery.reload })
 
   if (requestsQuery.loading || mechanicsQuery.loading || commissionQuery.loading) {
@@ -25,7 +25,7 @@ export default function AdminDashboard() {
 
   const requests = requestsQuery.data ?? []
   const mechanics = mechanicsQuery.data ?? []
-  const commissionPercent = commissionQuery.data ?? 0
+  const commissionPercent = commissionQuery.data?.commissionPercent ?? 0
 
   const completed = requests.filter((r) => r.status === 'completed')
   const cancelled = requests.filter((r) => r.status === 'cancelled')

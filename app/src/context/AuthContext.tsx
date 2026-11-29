@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase
       .from('profiles')
-      .select('id, full_name, phone, role, onboarded')
+      .select('id, full_name, phone, role, onboarded, is_suspended')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -87,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           userId,
           profile: {
             id: data.id, fullName: data.full_name, phone: data.phone, role: data.role, onboarded: data.onboarded,
+            isSuspended: data.is_suspended,
           },
           error: null,
         })

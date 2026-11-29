@@ -11,6 +11,8 @@ export interface Profile {
   role: UserRole
   // false = entró con Google y todavía no eligió rol ni escribió su celular.
   onboarded: boolean
+  // true = el administrador suspendió la cuenta (no puede pedir ni aceptar servicios).
+  isSuspended: boolean
 }
 
 export type CategoryId = 'tire' | 'battery'

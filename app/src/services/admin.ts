@@ -4,7 +4,8 @@
 // Recordatorio de seguridad (vive en la base, no aquí):
 //   - Verificar o suspender mecánicos: solo con la función admin_set_verified, que revisa el rol.
 //   - Precios: la política "categories: solo admin edita".
-//   - Comisión: tabla platform_settings, solo el admin la lee y la edita.
+//   - Comisión y radio de búsqueda: tabla platform_settings, solo el admin la lee y la edita.
+//   - Suspender usuarios: solo con la función admin_set_suspended (nunca a otro admin ni a sí mismo).
 // Si alguien que no es admin llamara a estas funciones, la base devolvería 0 filas o un error.
 import type { CategoryId, Rating, ServiceRequest } from '../types'
 import { throwIfError } from './dbErrors'
@@ -32,12 +33,20 @@ export interface AdminMechanic {
   createdAt: string
   isVerified: boolean
   isAvailable: boolean
+  isSuspended: boolean
   specialties: CategoryId[]
+  // Perfil profesional que el mecánico llena en "Mi perfil" (lo que el admin revisa para verificar)
+  experienceYears: number | null
+  workZone: string | null
+  about: string | null
 }
 
 interface DetailsRow {
   is_verified: boolean
   is_available: boolean
+  experience_years: number | null
+  work_zone: string | null
+  about: string | null
   mechanic_specialties: { category_id: string }[]
 }
 
@@ -46,7 +55,7 @@ interface DetailsRow {
 export async function fetchAllMechanics(): Promise<AdminMechanic[]> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, phone, created_at, mechanic_details(is_verified, is_available, mechanic_specialties(category_id))')
+    .select('id, full_name, phone, created_at, is_suspended, mechanic_details(is_verified, is_available, experience_years, work_zone, about, mechanic_specialties(category_id))')
     .eq('role', 'mechanic')
     .order('created_at', { ascending: false }) // los más nuevos primero: suelen ser los pendientes
   throwIfError(error, 'No se pudo cargar la lista de mecánicos.')
@@ -62,6 +71,10 @@ export async function fetchAllMechanics(): Promise<AdminMechanic[]> {
       createdAt: row.created_at,
       isVerified: details?.is_verified ?? false,
       isAvailable: details?.is_available ?? false,
+      isSuspended: row.is_suspended,
+      experienceYears: details?.experience_years ?? null,
+      workZone: details?.work_zone ?? null,
+      about: details?.about ?? null,
       specialties: (details?.mechanic_specialties ?? []).map((s) => s.category_id as CategoryId),
     }
   })
@@ -116,19 +129,64 @@ export async function updateCategoryPrice(categoryId: CategoryId, basePrice: num
   if (!data || data.length === 0) throw new Error('No tienes permiso para cambiar precios.')
 }
 
-export async function fetchCommissionPercent(): Promise<number> {
-  const { data, error } = await supabase.from('platform_settings').select('commission_percent').maybeSingle()
-  throwIfError(error, 'No se pudo cargar la comisión.')
-  if (!data) throw new Error('No tienes permiso para ver la comisión.')
-  return Number(data.commission_percent)
+// Configuración de la plataforma (una sola fila): comisión (%) y radio de búsqueda (km).
+export interface PlatformSettings {
+  commissionPercent: number
+  searchRadiusKm: number
 }
 
-export async function updateCommissionPercent(percent: number): Promise<void> {
+export async function fetchPlatformSettings(): Promise<PlatformSettings> {
   const { data, error } = await supabase
     .from('platform_settings')
-    .update({ commission_percent: percent })
-    .eq('id', true)
-    .select('id')
-  throwIfError(error, 'No se pudo guardar la comisión.')
-  if (!data || data.length === 0) throw new Error('No tienes permiso para cambiar la comisión.')
+    .select('commission_percent, search_radius_km')
+    .maybeSingle()
+  throwIfError(error, 'No se pudo cargar la configuración.')
+  if (!data) throw new Error('No tienes permiso para ver la configuración.')
+  return { commissionPercent: Number(data.commission_percent), searchRadiusKm: Number(data.search_radius_km) }
+}
+
+async function updateSettings(changes: Record<string, number>, fallback: string): Promise<void> {
+  const { data, error } = await supabase.from('platform_settings').update(changes).eq('id', true).select('id')
+  throwIfError(error, fallback)
+  if (!data || data.length === 0) throw new Error('No tienes permiso para cambiar la configuración.')
+}
+
+export const updateCommissionPercent = (percent: number) =>
+  updateSettings({ commission_percent: percent }, 'No se pudo guardar la comisión.')
+
+// El radio lo aplica la base (RLS) en cuanto se guarda: no hay que reprogramar nada.
+export const updateSearchRadiusKm = (km: number) =>
+  updateSettings({ search_radius_km: km }, 'No se pudo guardar el radio de búsqueda.')
+
+// ---------- Usuarios ----------
+
+export interface AdminUser {
+  id: string
+  fullName: string
+  phone: string
+  role: 'client' | 'mechanic' | 'admin'
+  createdAt: string
+  isSuspended: boolean
+}
+
+// Todos los perfiles (la política de profiles deja al admin verlos todos).
+export async function fetchAllUsers(): Promise<AdminUser[]> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, phone, role, created_at, is_suspended')
+    .order('created_at', { ascending: false })
+  throwIfError(error, 'No se pudo cargar la lista de usuarios.')
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    phone: row.phone,
+    role: row.role,
+    createdAt: row.created_at,
+    isSuspended: row.is_suspended,
+  }))
+}
+
+export async function setUserSuspended(userId: string, suspended: boolean): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_suspended', { target: userId, suspended })
+  throwIfError(error, 'No se pudo cambiar la suspensión.')
 }

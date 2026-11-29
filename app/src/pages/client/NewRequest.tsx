@@ -19,6 +19,7 @@ import type { CategoryId, ServiceCategory, Vehicle } from '../../types'
 
 const STEP_TITLES = ['Tipo de avería', 'Tu vehículo', 'Describe el problema', 'Ubicación', 'Resumen']
 const LAST_STEP = STEP_TITLES.length - 1
+const DESCRIPTION_MAX = 500
 const emptyVehicleForm = { brand: '', model: '', year: '', color: '', plate: '' }
 const inputClass = 'w-full rounded-2xl border border-slate-300 bg-white p-4 text-lg'
 
@@ -215,12 +216,15 @@ function NewRequestWizard({ categories, vehicles, reloadVehicles }: WizardProps)
 
       {step === 2 && (
         <div className="space-y-4">
+          {/* Máximo 500 caracteres: la base también lo exige (restricción service_requests_descripcion_max_500). */}
           <textarea
             className={`${inputClass} h-32`}
             placeholder="Cuéntanos qué pasó (opcional)"
+            maxLength={DESCRIPTION_MAX}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+          <p className="-mt-2 text-right text-xs text-slate-400">{description.length}/{DESCRIPTION_MAX}</p>
           {/* El selector de archivos del navegador es pequeño y poco claro: se oculta y se usa una
               <label> grande como botón (tocar la label abre el selector). En el celular, el sistema
               ofrece elegir entre la cámara o la galería. */}

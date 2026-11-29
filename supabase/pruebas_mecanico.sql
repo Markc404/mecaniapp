@@ -40,6 +40,9 @@ begin
   -- El administrador (aquí, el sistema) verifica a los dos y deja a B disponible.
   execute 'reset role';
   update public.mechanic_details set is_verified = true where profile_id in (a, b);
+  -- Aislar la prueba del historial REAL: si estos mecánicos ya atendieron antes a este cliente, la base
+  -- (correctamente) les deja ver sus datos. Dentro de la transacción se "olvida" ese historial; se deshace al final.
+  update public.service_requests set mechanic_id = null where client_id = c and mechanic_id in (a, b);
   update public.mechanic_details set is_available = true, lat = -17.79, lng = -63.19 where profile_id = b;
 
   -- ---------- El cliente crea una solicitud ----------

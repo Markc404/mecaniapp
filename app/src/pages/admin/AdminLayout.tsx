@@ -1,12 +1,13 @@
-import { BarChart3, LogOut, Star, Tag, Users } from 'lucide-react'
+import { BarChart3, LogOut, Star, Tag, UserCog, Users } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 const links = [
   { to: '/admin', label: 'Resumen', Icon: BarChart3, end: true },
+  { to: '/admin/usuarios', label: 'Usuarios', Icon: UserCog, end: false },
   { to: '/admin/mecanicos', label: 'Mecánicos', Icon: Users, end: false },
   { to: '/admin/calificaciones', label: 'Calificaciones', Icon: Star, end: false },
-  { to: '/admin/tarifas', label: 'Tarifas', Icon: Tag, end: false },
+  { to: '/admin/tarifas', label: 'Ajustes', Icon: Tag, end: false },
 ]
 
 export default function AdminLayout() {
@@ -27,7 +28,7 @@ export default function AdminLayout() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 px-5">
+        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto whitespace-nowrap px-5">
           {links.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}

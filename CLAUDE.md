@@ -66,9 +66,10 @@ negociados tipo inDrive, IA.
       `profiles`, y funciones de mecánico al final de `requests.ts`; `fetchVehicle` en `vehicles.ts`.
       "Rechazar" NO toca la base: solo oculta la solicitud en ese navegador
       (`src/utils/rejectedRequests.ts`, localStorage). Se actualiza con Tiempo real.
-      Ojo: la regla de distancia (5 km desde 2026-11-25; antes 10) NO está en RLS, solo en el frontend (`MECHANIC_SEARCH_RADIUS_KM`);
-      RLS filtra estado, verificado, disponible y especialidad. Tampoco la base impide que un
-      mecánico acepte 2 trabajos a la vez (solo la pantalla lo evita).
+      **Desde la migración 000700 (2026-11-25) la base aplica TODA la regla de despacho**, incluido el
+      radio (5 km, en `platform_settings.search_radius_km`, editable por el admin en "Ajustes") y
+      "un trabajo a la vez" (índice único parcial + mensaje en `accept_request`). La pantalla ya no
+      filtra por distancia: solo calcula los km para mostrar y ordenar.
       **Para probarlo, el mecánico debe estar verificado**; hasta 2C, por SQL (`supabase/demo_verificar_mecanico.sql`; David ya está verificado).
       Pruebas: `supabase/pruebas_mecanico.sql` (19, sin COMMIT).
     - **2C Admin: hecho y probado por el Sr. Mark en la app (2026-11-24).** El admin es su propia cuenta (MarkoStart); para probar como cliente hace falta registrar otra cuenta. Resumen (todas
@@ -102,7 +103,55 @@ negociados tipo inDrive, IA.
     (Google, agregado como usuario de prueba en Google Cloud) · David = mecánico verificado ·
     antonio Tenorio = mecánico sin verificar. Las pruebas SQL usan "el primer cliente" y los
     mecánicos más recientes; tras la migración 000600 se repitieron: cliente 11/11, mecánico 19/19.
-- Fases 5 a 11: pendientes.
+
+  - **Revisión de fases 5 a 8 (2026-11-25), prioridad alta: hecha y probada por el Sr. Mark en la app (2026-11-29).**
+    Migración `000700_reglas_en_la_base.sql` + pruebas `supabase/pruebas_reglas.sql` (26, sin COMMIT):
+    radio y un-trabajo-a-la-vez en la base; descripción ≤ 500 caracteres; perfil profesional del
+    mecánico (`experience_years`, `work_zone`, `about`, editables en "Mi perfil"; el admin los ve en
+    Mecánicos; aviso en el panel si falta); especialidades editables (checkboxes, mínimo 1);
+    historial del mecánico (`/mecanico/historial`); usuarios del admin (`/admin/usuarios`, filtros por
+    rol) con suspensión (`profiles.is_suspended` + `admin_set_suspended`; un suspendido no pide ni
+    acepta; aviso `SuspendedBanner`). No se pide CI: es sensible y el cliente puede leer
+    `mechanic_details` (mejora futura). Tras 000700 se repitieron todas: **95 pruebas SQL**
+    (10 Google + 11 cliente + 19 mecánico + 17 admin + 12 fotos + 26 reglas). `pruebas_mecanico` y
+    `pruebas_fotos` se ajustaron para no depender del historial real.
+    **Pendiente (media/baja, el Sr. Mark decide):** elegir el problema concreto dentro de la categoría
+    (pinchazo/cambio, puente/cambio); editar o borrar vehículos; editar nombre y celular; "Rechazar"
+    solo local; el cliente no ve mecánicos cercanos ni la distancia al mecánico asignado; detalle y
+    filtros de solicitudes en el admin; el admin no puede cancelar una solicitud trabada;
+    estadísticas por categoría/día/zona; seguimiento de posición en vivo (fuera del MVP).
+
+### Fases 5 a 11, tal como las pide la universidad
+
+Lo que cada fase debe entregar (del prompt maestro del autor) y cómo está hoy:
+
+- **Fase 5 — Sistema de solicitudes.** Crear solicitud, seleccionar la avería, registrar el
+  vehículo, añadir descripción, adjuntar fotos, confirmar y gestionar los estados. **Hecha.**
+- **Fase 6 — Sistema de mecánicos.** Registro profesional, perfil, especialidades, disponibilidad,
+  recepción de solicitudes, aceptar y rechazar, actualización de estados e historial. **Hecha.**
+- **Fase 7 — Geolocalización.** Ubicación del cliente, mapa, mecánicos cercanos, selección del
+  punto de asistencia, distancia y seguimiento si es técnicamente posible. **Hecha**
+  (Leaflet + OpenStreetMap, Haversine, radio de 5 km y tiempo real con Supabase Realtime).
+- **Fase 8 — Administración.** Panel, usuarios, mecánicos, solicitudes, estadísticas, verificación
+  y supervisión. **Hecha.**
+- **Fase 9 — Pruebas.** Funcionales, de navegación, validación de formularios, de roles, de
+  seguridad, en móvil y corrección de errores. **Parcial:** hay **95 pruebas SQL** que SÍ corren contra Supabase
+  (`supabase/pruebas_*.sql`; las 31 de `pruebas_seguridad.py` no corren en esta PC); falta el
+  recorrido completo de la aplicación con los tres roles y desde el celular.
+- **Fase 10 — IA e innovación.** Evaluar asistente de diagnóstico preliminar, clasificación de
+  averías a partir de la descripción, recomendación de especialidades, análisis de solicitudes,
+  zonas de alta demanda y predicción. Cada propuesta debe explicar el modelo, los datos
+  necesarios, sus límites, su costo y cómo se evaluarían los resultados. **Pendiente:** se
+  presenta como propuesta fundamentada, no se construye antes de la defensa.
+- **Fase 11 — Defensa.** Documentación técnica, problema, justificación, objetivos, propuesta de
+  valor, arquitectura, diagramas, modelo de datos, tecnologías, manual de usuario, manual
+  técnico, casos de prueba, resultados, limitaciones, mejoras futuras, guion de exposición y
+  preguntas probables del tribunal con sus respuestas. **Pendiente.**
+
+Además, en cada fase la entrega se presenta con este formato: objetivo, qué se desarrolló,
+archivos creados o modificados, código, explicación pedagógica, conceptos técnicos relacionados
+con sus materias, pruebas, resultado esperado, errores conocidos, preguntas de defensa y estado
+del proyecto.
 
 ## Tecnologías
 
@@ -121,7 +170,7 @@ mecaniapp/
   app/                  aplicación web
     src/components/     Button, ServiceCard, StatusBadge, MapPicker, LocationMap,
                         RatingStars, ReviewList, BottomNav, RequestListItem, ProtectedRoute,
-                        RequestPhoto
+                        RequestPhoto, LiveBadge, SuspendedBanner
     src/pages/          auth/ client/ mechanic/ admin/
     src/context/        AuthContext.tsx (sesión real) · AppContext.tsx (categorías reales)
     src/services/       supabaseClient.ts, authErrors, dbErrors, categories, vehicles,
@@ -130,7 +179,7 @@ mecaniapp/
     src/hooks/          useAsyncData.ts (cargar datos de la base con loading/error/reload)
     src/types/          index.ts
     src/utils/          distance.ts, rejectedRequests.ts, ratings.ts
-    src/data/           constants.ts (centro de Santa Cruz y radio de 5 km)
+    src/data/           constants.ts (centro de Santa Cruz; el radio ya NO está aquí, está en la base)
     .env.local          claves de Supabase (NO subir a GitHub)
   supabase/
     01_schema.sql, 02_security.sql           versión legible, para la documentación
@@ -140,12 +189,15 @@ mecaniapp/
                                               000300 permisos de tabla (GRANT) para la API,
                                               000400 Google: profiles.onboarded + complete_profile,
                                               000500 comisión: tabla platform_settings,
-                                              000600 fotos: bucket request-photos + políticas
+                                              000600 fotos: bucket request-photos + políticas,
+                                              000700 reglas en la base (radio, un trabajo, perfil
+                                              profesional, suspensión, descripción ≤ 500)
     pruebas_google_onboarding.sql             10 pruebas de 000400 contra Supabase (sin COMMIT)
     pruebas_cliente.sql                       11 pruebas del flujo del cliente (sin COMMIT)
     pruebas_mecanico.sql                      19 pruebas del flujo del mecánico (sin COMMIT)
     pruebas_admin.sql                         17 pruebas del flujo del administrador (sin COMMIT)
     pruebas_fotos.sql                         12 pruebas de las fotos en Storage (sin COMMIT)
+    pruebas_reglas.sql                        26 pruebas de la migración 000700 (sin COMMIT)
     demo_verificar_mecanico.sql, demo_hacer_admin.sql   cambios REALES a mano (sí guardan)
     pruebas_seguridad.py, runner.py, stubs.sql  31 pruebas automatizadas
   docs/                 documentos previos del autor (diseño anterior con Expo/Firebase: NO seguir)
@@ -177,6 +229,10 @@ Esto es lo más defendible del proyecto. **No moverlo al frontend.**
 - Regla de despacho (conjunción lógica): la solicitud es visible si está `searching` **Y** el
   mecánico está verificado **Y** disponible **Y** tiene la especialidad **Y** está a 5 km o menos (0 ≤ distancia ≤ 5 km).
 - El rol `admin` **no** se puede elegir al registrarse; se asigna a mano por SQL.
+- Radio de búsqueda en RLS (`request_in_my_radius`, Haversine en SQL con `distance_km`) y también en
+  `accept_request`: un mecánico no ve ni acepta solicitudes fuera de su radio, ni sin ubicación.
+- Un trabajo a la vez: índice único parcial `service_requests_un_trabajo_activo_por_mecanico`.
+- Suspensión: `admin_set_suspended`; un suspendido no crea solicitudes (trigger) ni acepta (función).
 
 Las 31 pruebas de `supabase/pruebas_seguridad.py` cubren todo lo anterior contra un PostgreSQL real.
 Si se cambia el SQL, volver a ejecutarlas.

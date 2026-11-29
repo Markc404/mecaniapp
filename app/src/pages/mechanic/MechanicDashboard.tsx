@@ -1,8 +1,9 @@
 // Panel del MECÁNICO. Todo viene de Supabase:
 //   - sus datos (verificado, disponible, ubicación, especialidades): mechanic_details
 //   - sus trabajos (en curso y completados) y su calificación promedio
-//   - las solicitudes que buscan mecánico (RLS ya filtra estado, verificado, disponible y especialidad)
-// La pantalla agrega la última condición: a MECHANIC_SEARCH_RADIUS_KM (5 km) o menos (fórmula de Haversine).
+//   - las solicitudes que buscan mecánico. Desde la migración 000700, la BASE aplica la regla de despacho
+//     completa: buscando Y verificado Y disponible Y no suspendido Y con la especialidad Y dentro del
+//     radio (5 km, configurable por el admin). La pantalla solo calcula los km para mostrarlos y ordenar.
 // Tiempo real: cuando llega una solicitud nueva (o cambia una suya), Supabase avisa al instante y la
 // lista se vuelve a leer. Respaldo: cada 60 s (por ejemplo, para quitar las que tomó otro mecánico).
 import { useState } from 'react'
@@ -11,10 +12,11 @@ import LiveBadge from '../../components/LiveBadge'
 import StatusBadge from '../../components/StatusBadge'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
-import { MECHANIC_SEARCH_RADIUS_KM } from '../../data/constants'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { useLiveRequests } from '../../hooks/useLiveRequests'
-import { setAvailability, fetchMechanicStatus } from '../../services/mechanicDetails'
+import {
+  fetchMechanicStatus, fetchSearchRadiusKm, isProfessionalProfileComplete, setAvailability,
+} from '../../services/mechanicDetails'
 import { fetchAssignedMechanic } from '../../services/mechanics'
 import { fetchMechanicJobs, fetchOpenRequests } from '../../services/requests'
 import { calculateDistanceKm } from '../../utils/distance'
@@ -30,6 +32,7 @@ export default function MechanicDashboard() {
   const jobsQuery = useAsyncData(() => fetchMechanicJobs(meId), [meId])
   const openQuery = useAsyncData(fetchOpenRequests, [])
   const ratingQuery = useAsyncData(() => fetchAssignedMechanic(meId), [meId]) // mi propio promedio
+  const radiusQuery = useAsyncData(fetchSearchRadiusKm, []) // el mismo radio que aplica la base
   const [rejectedIds] = useState(() => getRejectedIds(meId))
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -60,16 +63,19 @@ export default function MechanicDashboard() {
   const average = ratingQuery.data?.ratingAverage?.toFixed(1) ?? '—'
   const myLocation = status.lat !== null && status.lng !== null ? { lat: status.lat, lng: status.lng } : null
 
-  // Regla de despacho (conjunción lógica). La base ya exigió: estado "buscando" Y verificado Y
-  // disponible Y especialidad. Aquí se agrega: Y no la rechacé Y está a 5 km o menos.
-  // (La distancia nunca es negativa, así que "<= 5" ya significa "entre 0 y 5 km".)
+  const radiusKm = radiusQuery.data
+  const radiusText = radiusKm !== null ? `${radiusKm} km` : 'tu radio de búsqueda'
+
+  // La base ya entregó solo las solicitudes que cumplen la regla de despacho (incluida la distancia).
+  // Aquí solo se calculan los km para mostrarlos, se ordenan de la más cercana a la más lejana y se
+  // quitan las que este mecánico tocó "Rechazar".
   const nearby = myLocation
     ? (openQuery.data ?? [])
         .map((request) => ({
           request,
           km: calculateDistanceKm(myLocation.lat, myLocation.lng, request.lat, request.lng),
         }))
-        .filter(({ request, km }) => !rejectedIds.includes(request.id) && km <= MECHANIC_SEARCH_RADIUS_KM)
+        .filter(({ request }) => !rejectedIds.includes(request.id))
         .sort((a, b) => a.km - b.km)
     : []
 
@@ -89,7 +95,9 @@ export default function MechanicDashboard() {
 
   // Mensaje de por qué no se ven solicitudes (en el orden en que se revisan las condiciones).
   let emptyReason: string | null = null
-  if (!status.isVerified) {
+  if (profile?.isSuspended) {
+    emptyReason = 'Tu cuenta está suspendida: no recibes solicitudes.'
+  } else if (!status.isVerified) {
     emptyReason = 'Tu cuenta todavía no está verificada. El administrador debe revisarla antes de que recibas solicitudes.'
   } else if (!status.isAvailable) {
     emptyReason = 'Activa "Disponible" para ver solicitudes.'
@@ -100,7 +108,7 @@ export default function MechanicDashboard() {
   } else if (openQuery.error) {
     emptyReason = openQuery.error
   } else if (nearby.length === 0) {
-    emptyReason = `No hay solicitudes por ahora a ${MECHANIC_SEARCH_RADIUS_KM} km o menos de tu ubicación. Te avisaremos aquí apenas llegue una.`
+    emptyReason = `No hay solicitudes por ahora a ${radiusText} o menos de tu ubicación. Te avisaremos aquí apenas llegue una.`
   }
 
   return (
@@ -129,7 +137,22 @@ export default function MechanicDashboard() {
       </section>
       {actionError && <p className="text-sm font-semibold text-danger-500">{actionError}</p>}
 
-      <MechanicLocation mechanicId={meId} saved={myLocation} onSaved={statusQuery.reload} />
+      {!isProfessionalProfileComplete(status) && (
+        <Link to="/mecanico/perfil" className="block rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800">
+          Completa tu perfil profesional (experiencia y zona) para que el administrador pueda verificarte.
+          Toca aquí para completarlo.
+        </Link>
+      )}
+
+      <MechanicLocation
+        mechanicId={meId}
+        saved={myLocation}
+        radiusKm={radiusKm}
+        onSaved={() => {
+          statusQuery.reload()
+          reloadOpen() // la base decide qué solicitudes están cerca de la NUEVA ubicación
+        }}
+      />
 
       <section className="grid grid-cols-3 gap-3 text-center">
         <div className="rounded-2xl bg-white p-3 shadow-sm">

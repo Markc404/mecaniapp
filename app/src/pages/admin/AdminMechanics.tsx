@@ -1,6 +1,7 @@
 // Verificación de mecánicos (ADMINISTRADOR). Lista real de Supabase.
 // Aprobar o suspender usa la función admin_set_verified: la base revisa que quien la llama sea admin.
 // Un mecánico sin verificar no ve solicitudes ni puede aceptarlas (lo impide RLS, no esta pantalla).
+// Para decidir, el admin ve el perfil profesional que el mecánico llenó (experiencia, zona, presentación).
 import { BadgeCheck, Clock } from 'lucide-react'
 import { useState } from 'react'
 import Button from '../../components/Button'
@@ -65,6 +66,19 @@ export default function AdminMechanics() {
                   {mechanic.phone || 'Sin celular'} ·{' '}
                   {mechanic.specialties.map((s) => serviceCategories.find((c) => c.id === s)?.name).join(', ') || 'Sin especialidades'}
                 </p>
+                {mechanic.experienceYears !== null && mechanic.workZone ? (
+                  <p className="text-sm text-slate-700">
+                    {mechanic.experienceYears} año(s) de experiencia · Zona: {mechanic.workZone}
+                    {mechanic.about && <span className="block text-slate-500">"{mechanic.about}"</span>}
+                  </p>
+                ) : (
+                  <p className="text-sm font-semibold text-amber-700">
+                    Perfil profesional incompleto: todavía no indicó su experiencia ni su zona.
+                  </p>
+                )}
+                {mechanic.isSuspended && (
+                  <p className="text-sm font-semibold text-red-700">Cuenta suspendida (ver pestaña Usuarios)</p>
+                )}
                 <p className="text-sm text-slate-500">
                   {jobs} servicio(s) completado(s) · Calificación {average?.toFixed(1) ?? '—'}
                   {mechanic.isAvailable && ' · Disponible ahora'}

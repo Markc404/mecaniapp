@@ -16,7 +16,9 @@ declare
   m uuid := (select p.id from public.profiles p join public.mechanic_details d on d.profile_id = p.id
              where d.is_verified order by p.created_at limit 1);
   x uuid := (select p.id from public.profiles p join public.mechanic_details d on d.profile_id = p.id
-             where not d.is_verified order by p.created_at limit 1);
+             where p.id <> (select p2.id from public.profiles p2 join public.mechanic_details d2 on d2.profile_id = p2.id
+                            where d2.is_verified order by p2.created_at limit 1)
+             order by p.created_at limit 1);
   b record; veh uuid; req uuid; path text; n int;
 begin
   insert into r (label, ok, detail) values ('hay usuario, mecanico verificado y persona ajena', c is not null and m is not null and x is not null, '');
@@ -28,7 +30,9 @@ begin
 
   -- Preparación (temporal): c como cliente, m disponible.
   update public.profiles set role = 'client' where id = c;
-  update public.mechanic_details set is_available = true where profile_id = m;
+  update public.mechanic_details set is_verified = false where profile_id = x; -- x = persona ajena: sin verificar (temporal)
+  -- Ubicación fija cerca de la solicitud: desde la migración 000700 la base exige estar dentro del radio.
+  update public.mechanic_details set is_available = true, lat = -17.7834, lng = -63.1821 where profile_id = m;
   path := c::text || '/prueba-foto.jpg';
 
   -- ---------- El cliente sube su foto ----------

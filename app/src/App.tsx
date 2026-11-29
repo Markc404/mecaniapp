@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminMechanics from './pages/admin/AdminMechanics'
+import AdminUsers from './pages/admin/AdminUsers'
 import AdminRates from './pages/admin/AdminRates'
 import AdminReviews from './pages/admin/AdminReviews'
 import CompleteProfile from './pages/auth/CompleteProfile'
@@ -17,6 +18,7 @@ import History from './pages/client/History'
 import NewRequest from './pages/client/NewRequest'
 import RequestStatusPage from './pages/client/RequestStatusPage'
 import MechanicDashboard from './pages/mechanic/MechanicDashboard'
+import MechanicHistory from './pages/mechanic/MechanicHistory'
 import MechanicLayout from './pages/mechanic/MechanicLayout'
 import MechanicProfile from './pages/mechanic/MechanicProfile'
 import MechanicRequestDetail from './pages/mechanic/MechanicRequestDetail'
@@ -52,6 +54,7 @@ export default function App() {
             <Route path="/mecanico" element={<MechanicLayout />}>
               <Route index element={<MechanicDashboard />} />
               <Route path="solicitud/:id" element={<MechanicRequestDetail />} />
+              <Route path="historial" element={<MechanicHistory />} />
               <Route path="perfil" element={<MechanicProfile />} />
             </Route>
           </Route>
@@ -59,6 +62,7 @@ export default function App() {
           <Route element={<ProtectedRoute role="admin" />}>
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
+              <Route path="usuarios" element={<AdminUsers />} />
               <Route path="mecanicos" element={<AdminMechanics />} />
               <Route path="calificaciones" element={<AdminReviews />} />
               <Route path="tarifas" element={<AdminRates />} />
