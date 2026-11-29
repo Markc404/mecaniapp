@@ -7,6 +7,7 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminMechanics from './pages/admin/AdminMechanics'
 import AdminUsers from './pages/admin/AdminUsers'
+import { PrivacyPage, TermsPage } from './pages/legal/LegalPages'
 import AdminRates from './pages/admin/AdminRates'
 import AdminReviews from './pages/admin/AdminReviews'
 import CompleteProfile from './pages/auth/CompleteProfile'
@@ -39,6 +40,9 @@ export default function App() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Register />} />
+          {/* Públicas (sin sesión): las exige Google para abrir el inicio con Google a todos */}
+          <Route path="/privacidad" element={<PrivacyPage />} />
+          <Route path="/terminos" element={<TermsPage />} />
           <Route path={COMPLETE_PROFILE_PATH} element={<CompleteProfile />} />
 
           <Route element={<ProtectedRoute role="client" />}>

@@ -140,6 +140,16 @@ negociados tipo inDrive, IA.
     Probado: función rechaza sin secreto (401); base → Vault → pg_net → función responde 200;
     `supabase/pruebas_avisos.sql` (13, sin COMMIT). Total: **108 pruebas SQL**.
 
+  - **Abrir el registro a todos (2026-11-29, en curso; correo de soporte: mecaniapp.soporte@gmail.com).** Supabase ya está abierto (registro con
+    correo y con Google activados). Lo único restringido es Google Cloud en modo **"Prueba"** (solo
+    usuarios de prueba). Para pasarlo a **"En producción"** Google exige página de inicio y política
+    de privacidad públicas: hechas en `src/pages/legal/LegalPages.tsx` (rutas públicas `/privacidad`
+    y `/terminos`, enlazadas desde el login, que hace de página de inicio). Correo de contacto en
+    `SUPPORT_EMAIL` (`src/data/constants.ts`): un Gmail SOLO para la app (decisión del Sr. Mark: no
+    publicar su correo personal). **No publicar con `SUPPORT_EMAIL` vacío.** Luego, en Google Cloud →
+    Branding: página de inicio, privacidad, términos y dominio autorizado; Público → "Publicar app".
+    Con solo los permisos básicos (correo, perfil) no requiere verificación de Google.
+
 ### Fases 5 a 11, tal como las pide la universidad
 
 Lo que cada fase debe entregar (del prompt maestro del autor) y cómo está hoy:

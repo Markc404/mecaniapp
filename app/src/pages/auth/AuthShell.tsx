@@ -6,7 +6,7 @@
 //   sesión sin perfil  -> mensaje de error y botón para salir
 //   sin sesión         -> botón de Google + el formulario de correo (children)
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import Button from '../../components/Button'
 import LoadingScreen from '../../components/LoadingScreen'
 import { homeFor } from '../../components/ProtectedRoute'
@@ -29,6 +29,10 @@ export default function AuthShell({ children }: { children: ReactNode }) {
       <header className="text-center">
         <h1 className="text-4xl font-extrabold text-brand-700">MecaniApp</h1>
         <p className="mt-2 text-slate-600">Asistencia mecánica donde estés</p>
+        <p className="mt-2 text-sm text-slate-500">
+          ¿Llanta pinchada o batería descargada en Santa Cruz? Pide auxilio y un mecánico verificado
+          cercano va a donde estás.
+        </p>
       </header>
 
       {session && profileError ? (
@@ -50,6 +54,12 @@ export default function AuthShell({ children }: { children: ReactNode }) {
           {children}
         </>
       )}
+
+      <footer className="text-center text-xs text-slate-500">
+        <Link to="/privacidad" className="underline">Política de privacidad</Link>
+        {' · '}
+        <Link to="/terminos" className="underline">Términos de uso</Link>
+      </footer>
     </main>
   )
 }
