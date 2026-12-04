@@ -4,7 +4,7 @@ Versión de MecaniApp hecha con las tecnologías que pide la materia:
 
 | Requisito | Cómo se cumple |
 | --- | --- |
-| **Python** | Toda la aplicación está escrita en Python 3 (probada con 3.11). |
+| **Python** | Toda la aplicación está escrita en Python 3 (probada con 3.11 y 3.14). |
 | **SQLite** | Base de datos en un archivo (`datos/mecaniapp.db`) con el módulo `sqlite3`, que ya viene con Python. |
 | **Flet** | Toda la interfaz está hecha con Flet 0.28.3: ventana de escritorio o navegador. |
 
@@ -13,7 +13,7 @@ en Santa Cruz de la Sierra. Tiene tres roles: **cliente**, **mecánico** y **adm
 
 ## Cómo ejecutarla
 
-Se necesita Python 3.10 a 3.12 (con Flet 0.28 se recomienda 3.11).
+Se necesita Python 3.10 o superior (probada con 3.11 y 3.14 en Windows).
 
 ```bash
 cd mecaniapp-python

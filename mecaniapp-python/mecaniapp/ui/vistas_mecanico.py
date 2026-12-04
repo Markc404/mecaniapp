@@ -252,7 +252,8 @@ def perfil(ctx) -> ft.View:
     controles = [
         ui.tarjeta(ft.Text(p["nombre"], size=20, weight=ft.FontWeight.BOLD),
                    ft.Row([ui.estrellas(p["promedio"], 22),
-                           ft.Text(f"{p['promedio'] or 'Sin calificaciones'} ({p['cantidad']})")]),
+                           ft.Text(f"{p['promedio']} ({p['cantidad']} calificaciones)"
+                                   if p["promedio"] else "Todavía sin calificaciones")]),
                    ft.Text("Verificado ✓" if p["verificado"] else "Pendiente de verificación",
                            color=ui.VERDE if p["verificado"] else ft.Colors.AMBER_800)),
         ui.tarjeta(ui.titulo("Perfil profesional"), anios, zona, presentacion,
