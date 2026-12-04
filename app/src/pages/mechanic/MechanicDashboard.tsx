@@ -23,6 +23,8 @@ import { calculateDistanceKm } from '../../utils/distance'
 import { getRejectedIds } from '../../utils/rejectedRequests'
 import MechanicLocation from './MechanicLocation'
 import PushCard from './PushCard'
+import { enablePush } from '../../services/push'
+import { unlockAlertSound } from '../../utils/alertSound'
 
 export default function MechanicDashboard() {
   const { profile } = useAuth()
@@ -37,6 +39,7 @@ export default function MechanicDashboard() {
   const [rejectedIds] = useState(() => getRejectedIds(meId))
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [pushCheck, setPushCheck] = useState(0)
 
   // Tiempo real: cualquier cambio en una solicitud que yo pueda ver (RLS) -> volver a leer la lista
   // de solicitudes abiertas y mis trabajos. Sin filtro: la base decide qué avisos me llegan.
@@ -84,7 +87,15 @@ export default function MechanicDashboard() {
     setBusy(true)
     setActionError(null)
     try {
-      await setAvailability(meId, !status.isAvailable)
+      const turningOn = !status.isAvailable
+      if (turningOn) {
+        // Este toque es un gesto del usuario: se aprovecha para activar el sonido y pedir el permiso
+        // de avisos ANTES de cualquier espera (los navegadores solo piden permiso tras un toque).
+        unlockAlertSound()
+        await enablePush().catch((e: Error) => console.error('No se pudieron activar los avisos:', e))
+        setPushCheck((n) => n + 1) // que la tarjeta "Avisos" vuelva a revisar su estado
+      }
+      await setAvailability(meId, turningOn)
       statusQuery.reload()
       reloadOpen() // al cambiar la disponibilidad, la base muestra u oculta las solicitudes
     } catch (error) {
@@ -139,7 +150,7 @@ export default function MechanicDashboard() {
       {actionError && <p className="text-sm font-semibold text-danger-500">{actionError}</p>}
 
       {/* Avisos push: el teléfono suena y vibra con cada solicitud cercana, aunque la app esté cerrada. */}
-      <PushCard />
+      <PushCard key={pushCheck} available={status.isAvailable} />
 
       {!isProfessionalProfileComplete(status) && (
         <Link to="/mecanico/perfil" className="block rounded-2xl bg-amber-50 p-4 text-sm font-semibold text-amber-800">

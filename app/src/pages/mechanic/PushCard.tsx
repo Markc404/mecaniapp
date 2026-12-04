@@ -15,7 +15,7 @@ const explanations: Record<Exclude<PushState, 'enabled' | 'disabled'>, string> =
   denied: 'Bloqueaste las notificaciones. Actívalas en Ajustes del teléfono → Apps → Chrome (o MecaniApp) → Notificaciones.',
 }
 
-export default function PushCard() {
+export default function PushCard({ available }: { available: boolean }) {
   const [state, setState] = useState<PushState | null>(null) // null = revisando
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,13 +44,19 @@ export default function PushCard() {
 
   if (state === null) return null
   const enabled = state === 'enabled'
+  const danger = available && !enabled // disponible pero el teléfono NO sonará: hay que verlo sí o sí
 
   return (
-    <section className={`space-y-3 rounded-3xl p-5 shadow-sm ${enabled ? 'bg-green-50' : 'bg-white'}`}>
+    <section className={`space-y-3 rounded-3xl p-5 shadow-sm ${enabled ? 'bg-green-50' : danger ? 'border-2 border-danger-500 bg-red-50' : 'bg-white'}`}>
       <p className={`flex items-center gap-2 font-bold ${enabled ? 'text-green-800' : 'text-brand-700'}`}>
         {enabled ? <BellRing size={20} /> : <BellOff size={20} />}
         {enabled ? 'Avisos activados en este teléfono' : 'Avisos de solicitudes'}
       </p>
+      {danger && (
+        <p className="text-sm font-bold text-danger-500">
+          Estás disponible pero tu teléfono NO sonará si la app está cerrada. Activa los avisos.
+        </p>
+      )}
       <p className="text-sm text-slate-600">
         {enabled
           ? 'Cuando estés disponible, tu teléfono sonará y vibrará al llegar una solicitud cerca, aunque la app esté cerrada.'

@@ -50,8 +50,8 @@ negociados tipo inDrive, IA.
     "Completa tu perfil" hace falta un Gmail que nunca se registró con correo.
     `/completar-perfil` **probado** con una cuenta de Google nueva (David → mecánico).
   - Google Cloud: proyecto `mecaniapp`, cliente OAuth tipo **Aplicación web**. La app queda en
-    estado **"Prueba"**: solo entran los correos agregados en Público → Usuarios de prueba (máx. 100).
-    Publicarla exige dominio propio, página de inicio y política de privacidad (Fase 11).
+    estado **"En producción" desde 2026-11-29**: cualquier cuenta de Google entra (solo permisos básicos
+    correo y perfil: sin verificación de Google ni límite de 100). No subir logo (obligaría a verificar).
   - **Parte 2, datos reales, dividida en 3 módulos:**
     - **2A Cliente: hecho y probado por el Sr. Mark en la app (2026-11-24).** Categorías (desde la base, en
       `AppContext`), vehículos, crear solicitud, inicio, historial, estado, cancelar y calificar
@@ -140,7 +140,15 @@ negociados tipo inDrive, IA.
     Probado: función rechaza sin secreto (401); base → Vault → pg_net → función responde 200;
     `supabase/pruebas_avisos.sql` (13, sin COMMIT). Total: **108 pruebas SQL**.
 
-  - **Abrir el registro a todos (2026-11-29, en curso; correo de soporte: mecaniapp.soporte@gmail.com).** Supabase ya está abierto (registro con
+  - **Prueba en la calle (2026-11-29) y correcciones de avisos.** Resultado: el push SÍ se envió al único
+    mecánico con avisos activados; Antonio y David nunca tocaron "Activar avisos". Corregido: al encender
+    "Disponible" se piden los avisos en el mismo toque (`enablePush` en `MechanicDashboard`); recuadro
+    rojo en `PushCard` si está disponible sin avisos; **alerta dentro de la app** con sonido (Web Audio,
+    `src/utils/alertSound.ts`), vibración y aviso grande (`pages/mechanic/NewRequestAlert.tsx`, montado en
+    `MechanicLayout`, funciona en cualquier pantalla del mecánico; solo alerta por solicitudes NUEVAS).
+    Investigación de mercado en `investigacion-auxilio-vial/` (informe.md + competidores.csv): competidor
+    directo **Ecotaxi** (app de auxilio en Santa Cruz); semáforo amarillo; reclutar gomeros con moto.
+  - **Registro abierto a todos: hecho (2026-11-29). Google Cloud en "En producción"** (correo de soporte: mecaniapp.soporte@gmail.com, también propietario del proyecto en IAM junto al correo personal del Sr. Mark). Supabase ya está abierto (registro con
     correo y con Google activados). Lo único restringido es Google Cloud en modo **"Prueba"** (solo
     usuarios de prueba). Para pasarlo a **"En producción"** Google exige página de inicio y política
     de privacidad públicas: hechas en `src/pages/legal/LegalPages.tsx` (rutas públicas `/privacidad`
