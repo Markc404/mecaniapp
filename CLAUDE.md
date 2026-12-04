@@ -2,24 +2,67 @@
 
 Proyecto final universitario (Licenciatura en Innovación e Inteligencia Artificial, Unicen,
 Santa Cruz de la Sierra, Bolivia). **Defensa: primera semana de diciembre de 2026.**
+Publicada en https://mecaniapp-ochre.vercel.app · Código: https://github.com/Markc404/mecaniapp
 
-Plataforma web de asistencia mecánica bajo demanda (modelo Uber/inDrive aplicado al auxilio
-automotriz): el cliente pide ayuda desde donde está, un mecánico cercano acepta y se desplaza.
+## El problema
 
-## Reglas de trabajo con el autor
+En Santa Cruz de la Sierra circulan cerca de **un millón de vehículos** (973.537 en el departamento,
+36,4 % del país, 2025). Una llanta pinchada o una batería descargada deja al conductor varado en la
+calle: no sabe a quién llamar, las gomerías y talleres están fijos en un lugar, y mucha gente no sabe
+cambiar una llanta ni pasar corriente (la idea nació de ver a personas, sobre todo mujeres conductoras,
+esperando ayuda al costado de la vía). Pedir ayuda hoy depende de conocidos, de redes sociales o del
+seguro del auto, cuando lo tiene.
 
-El autor está aprendiendo a programar y debe **defender este código ante un tribunal**.
+## La solución
 
-1. Explicar cada archivo creado o modificado: ruta, para qué sirve y cómo funciona por bloques.
-2. Relacionar lo que se hace con sus materias: Programación, Tecnología de la Computación,
-   Estructura Lógica, Emprendimiento e Inglés (traducir los términos técnicos).
-3. Tras cada funcionalidad: qué probar, cómo probarlo y qué resultado esperar.
-4. Agregar preguntas que podría hacer el tribunal, con sus respuestas.
-5. Avanzar por módulos y esperar su revisión. No reescribir código que ya funciona sin explicar por qué.
-6. **Nunca simular algo y presentarlo como real.** Si una función está simulada, debe decirlo en
-   pantalla. Los avisos "demo"/"SIMULACIÓN" ya se quitaron porque todo pasó a ser real; los montos
-   "Facturado/Comisión" del admin siguen marcados como "est." (estimados: no hay pagos).
-7. Responder en español, directo y breve. Tratarlo como "Sr. Mark".
+MecaniApp es una **plataforma web de asistencia mecánica bajo demanda** (modelo Uber/inDrive aplicado
+al auxilio automotriz): el cliente pide ayuda desde donde está, la plataforma avisa a los mecánicos
+**verificados, disponibles y cercanos** (5 km o menos) y el primero que acepta va al lugar.
+
+- **Cliente:** elige la avería (Llanta o Batería), registra su vehículo, marca su ubicación en el mapa,
+  agrega foto y descripción, ve la tarifa sugerida antes de confirmar, sigue el estado en tiempo real,
+  contacta al mecánico (llamada o WhatsApp) y lo califica al terminar.
+- **Mecánico:** completa su perfil profesional y especialidades, se pone "Disponible", marca su
+  ubicación, recibe un aviso con sonido (push) cuando hay una solicitud cerca, ve la foto y la distancia,
+  acepta, abre la ruta en Google Maps y avanza el estado hasta completar el servicio.
+- **Administrador:** verifica o suspende mecánicos y usuarios, fija las tarifas, la comisión y el radio
+  de búsqueda, y supervisa solicitudes, estadísticas y calificaciones.
+
+## Objetivos
+
+- **General:** conectar en tiempo real a conductores varados con mecánicos cercanos y verificados,
+  para resolver averías de llanta y batería en el lugar.
+- **Específicos:** (1) registro y roles seguros (cliente, mecánico, administrador); (2) solicitud con
+  ubicación, foto y precio fijado por el servidor; (3) despacho por cercanía y especialidad aplicado en
+  la base de datos; (4) seguimiento del estado en tiempo real y avisos push; (5) panel de administración
+  para verificar y supervisar; (6) pruebas automatizadas de las reglas de seguridad y una prueba piloto
+  con usuarios reales.
+
+## Propuesta de valor y competencia
+
+- **Precio sugerido visible antes de pedir**, fijado por el servidor (no se puede manipular).
+- **Especialización** en las dos averías más comunes en la vía, con foto previa para que el mecánico
+  llegue con la herramienta correcta.
+- **Mecánicos verificados** por el administrador y **calificaciones** calculadas por el sistema.
+- **Sin instalar desde una tienda:** es una PWA, se abre con un enlace y se instala en el celular.
+- **Competencia** (ver `investigacion-auxilio-vial/`): Ecotaxi (app de auxilio en Santa Cruz que
+  muestra solo el costo del traslado), gomerías móviles en moto, auxilio de las aseguradoras y tiendas
+  de baterías con delivery. Mercado emergente; semáforo de viabilidad amarillo.
+
+## Principios del proyecto
+
+- **La lógica crítica vive en la base de datos**, no en el navegador (precio, despacho, estados,
+  permisos): ver "Seguridad" más abajo.
+- **Nunca simular algo y presentarlo como real.** Lo estimado se marca como tal: los montos
+  "Facturado/Comisión" del administrador dicen "est." porque la app no procesa pagos.
+- **Alcance pequeño y bien hecho** antes de crecer (ver "Alcance").
+
+## Estado al 4 de diciembre de 2026
+
+Fases 1 a 8 terminadas y probadas; publicada en Vercel con registro abierto (correo y Google); prueba
+piloto en la calle con un cliente y mecánicos reales el 29/11/2026; 108 pruebas SQL de seguridad.
+Pendientes: Fase 9 (recorrido completo en celulares), Fase 10 (propuesta de IA) y Fase 11 (defensa).
+Detalle por módulo en "Estado actual".
 
 ## Alcance (MVP deliberadamente pequeño)
 
@@ -148,6 +191,11 @@ negociados tipo inDrive, IA.
     `MechanicLayout`, funciona en cualquier pantalla del mecánico; solo alerta por solicitudes NUEVAS).
     Investigación de mercado en `investigacion-auxilio-vial/` (informe.md + competidores.csv): competidor
     directo **Ecotaxi** (app de auxilio en Santa Cruz); semáforo amarillo; reclutar gomeros con moto.
+  - **Página de inicio pública (2026-12-03):** `src/pages/public/LandingPage.tsx`, en `/` para quien no
+    tiene sesión (`RootRedirect` en `App.tsx`; con sesión va a su panel). Para clientes y mecánicos:
+    servicios, cómo funciona (4 pasos cada uno), seguridad, cómo instalar, preguntas frecuentes, pie con
+    contacto y enlaces legales. Sin precios escritos (los fija el admin en la base) ni tiempos prometidos.
+    "Soy mecánico" abre `/registro?rol=mecanico` con Mecánico elegido.
   - **Registro abierto a todos: hecho (2026-11-29). Google Cloud en "En producción"** (correo de soporte: mecaniapp.soporte@gmail.com, también propietario del proyecto en IAM junto al correo personal del Sr. Mark). Supabase ya está abierto (registro con
     correo y con Google activados). Lo único restringido es Google Cloud en modo **"Prueba"** (solo
     usuarios de prueba). Para pasarlo a **"En producción"** Google exige página de inicio y política
