@@ -1,0 +1,4 @@
+# Interfaz gráfica (incluye la app de escritorio y el modo navegador)
+flet[all]==0.28.3
+# Flet 0.28 no funciona con FastAPI 0.116 o superior en modo navegador
+fastapi==0.115.12

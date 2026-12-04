@@ -64,7 +64,20 @@ piloto en la calle con un cliente y mecánicos reales el 29/11/2026; 108 pruebas
 Pendientes: Fase 9 (recorrido completo en celulares), Fase 10 (propuesta de IA) y Fase 11 (defensa).
 Detalle por módulo en "Estado actual".
 
-## Alcance (MVP deliberadamente pequeño)
+## Versión Python + SQLite + Flet (`mecaniapp-python/`, 2026-12-04)
+
+El docente exige **Python + SQLite + Flet** (requisito de la materia desde el inicio). Se hizo una
+versión con esas tecnologías en `mecaniapp-python/` (la web React + Supabase sigue igual). Capas:
+`ui/` (Flet) → `servicios/` (permisos por rol con `exigir_rol`) → `db/esquema.sql` (10 triggers:
+precio, despacho con Haversine registrada como función SQL, estados, un trabajo a la vez).
+Flet **0.28.3** con **fastapi==0.115.12** (Flet 0.28 falla con FastAPI nuevo) y Python 3.11 en
+`.venv`. `import flet.map` está roto en 0.28.3: importar desde `flet.core.map.*`. Trampas de Flet
+encontradas: reemplazar una vista por otra con la MISMA ruta deja los botones muertos (se actualiza
+el contenido en su lugar, `Contexto._mostrar`); cerrar un AlertDialog y cambiar de ruta deja la
+pantalla en blanco (la alerta del mecánico es un SnackBar). Pruebas: `python -m unittest` (32).
+Demo: `python cargar_demo.py` (contraseña demo1234). Navegador: `python main.py --web` (8550).
+
+
 
 Solo **2 categorías**: Llanta (cambio y pinchazo) y Batería (auxilio y puente). Precio fijo
 sugerido por categoría, editable por el administrador. Las demás categorías se agregan después,

@@ -5,6 +5,8 @@ El conductor con una llanta pinchada o una batería descargada pide ayuda desde 
 mecánico verificado y cercano acepta la solicitud y va al lugar.
 
 - **App publicada:** https://mecaniapp-ochre.vercel.app
+- **Versión Python + SQLite + Flet** (tecnologías pedidas por la materia): carpeta
+  [`mecaniapp-python/`](mecaniapp-python/README.md), con su propio README e instrucciones.
 - **Proyecto de grado:** Licenciatura en Innovación e Inteligencia Artificial, Unicen, Santa Cruz de la Sierra (2026).
 
 ---
@@ -115,6 +117,7 @@ mecaniapp/
 │       ├── context/             Sesión (AuthContext) y categorías (AppContext)
 │       ├── hooks/               Carga de datos y tiempo real
 │       └── utils/               Distancia (Haversine), alertas, calificaciones
+├── mecaniapp-python/             Versión Python + SQLite + Flet (ver su README)
 ├── supabase/
 │   ├── migrations/              Base de datos y seguridad en SQL (8 migraciones)
 │   ├── functions/               Edge Function de los avisos push
