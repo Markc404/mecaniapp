@@ -8,6 +8,7 @@ import AdminLayout from './pages/admin/AdminLayout'
 import AdminMechanics from './pages/admin/AdminMechanics'
 import AdminUsers from './pages/admin/AdminUsers'
 import { PrivacyPage, TermsPage } from './pages/legal/LegalPages'
+import LandingPage from './pages/public/LandingPage'
 import AdminRates from './pages/admin/AdminRates'
 import AdminReviews from './pages/admin/AdminReviews'
 import CompleteProfile from './pages/auth/CompleteProfile'
@@ -25,10 +26,11 @@ import MechanicProfile from './pages/mechanic/MechanicProfile'
 import MechanicRequestDetail from './pages/mechanic/MechanicRequestDetail'
 
 // Redirige la raíz "/" según si hay sesión y qué rol tiene (el rol del perfil en la base).
+// "/": con sesión, cada uno va a su panel; sin sesión, se muestra la página de inicio pública.
 function RootRedirect() {
   const { profile, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  return <Navigate to={profile ? homeFor(profile) : '/login'} replace />
+  return profile ? <Navigate to={homeFor(profile)} replace /> : <LandingPage />
 }
 
 export default function App() {

@@ -1,5 +1,46 @@
 @import "tailwindcss";
 
+/* Modo oscuro por CLASE: solo se activa dentro de un elemento con class="dark" (hoy, la página de
+   inicio). El resto de la app no usa "dark:" y sigue igual. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Letras incluidas en la app (antes "Inter" estaba declarada pero nunca se descargaba, así que cada
+   celular mostraba su letra por defecto). Son fuentes variables: un archivo sirve todos los grosores.
+   Al estar dentro de src/, Vite las copia a /assets/ con nombre único y el service worker las guarda.
+   Licencia: SIL Open Font License (uso libre, también comercial). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./assets/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./assets/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* Identidad visual de MecaniApp: colores y tipografía reutilizables */
 @theme {
   --color-brand-900: #0b2a37;
@@ -8,11 +49,163 @@
   --color-brand-100: #e0eef3;
   --color-action-500: #f97316; /* naranja: botones de acción */
   --color-action-600: #ea580c;
+  --color-action-700: #c2410c; /* naranja oscuro: texto naranja legible sobre fondo claro */
   --color-ok-500: #16a34a;    /* verde: confirmaciones */
   --color-danger-500: #dc2626; /* rojo: alertas y cancelaciones */
+  --color-night-950: #04131a; /* modo oscuro: fondo (azul petróleo casi negro) */
+  --color-night-900: #08202b; /* modo oscuro: secciones */
+  --color-night-800: #0d2c3a; /* modo oscuro: tarjetas */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif; /* títulos grandes */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1); /* salida rápida y frenado suave */
 }
 
 body {
   @apply bg-slate-50 text-slate-800 antialiased;
+  -webkit-tap-highlight-color: transparent; /* sin destello gris/azul al tocar en el celular */
+}
+
+/* Detalles del navegador con los colores de la marca */
+::selection {
+  background: var(--color-action-500);
+  color: white;
+}
+:focus-visible {
+  outline: 3px solid var(--color-action-500);
+  outline-offset: 3px;
+}
+
+/* ---------- Página de inicio (LandingPage.tsx) ---------- */
+
+/* Entrada de la portada: aparece una sola vez al cargar, de abajo hacia arriba y con un leve
+   desenfoque. Cada elemento espera un poco más que el anterior (--d). */
+@keyframes landing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(6px);
+  }
+}
+.landing-enter {
+  animation: landing-enter 700ms var(--ease-out-strong) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Botones: se "hunden" un poco al tocarlos, para que se sienta la respuesta */
+.press {
+  transition: transform 160ms var(--ease-out-strong), background-color 160ms ease, color 160ms ease;
+  touch-action: manipulation;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Punto "en vivo" del celular de ejemplo */
+@keyframes landing-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(22 163 74 / 0.45); }
+  100% { box-shadow: 0 0 0 10px rgb(22 163 74 / 0); }
+}
+.live-dot {
+  animation: landing-pulse 1.6s ease-out infinite;
+}
+
+/* Cambio de pestaña en "Cómo funciona" */
+@keyframes landing-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.landing-swap > * {
+  animation: landing-swap 420ms var(--ease-out-strong) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+/* Preguntas frecuentes: se abren con suavidad donde el navegador lo permite (Chrome 131+);
+   en los demás se abren al instante, que también está bien. */
+.faq::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  transition: block-size 320ms var(--ease-out-strong), content-visibility 320ms allow-discrete;
+}
+.faq[open]::details-content {
+  block-size: auto;
+}
+.faq {
+  interpolate-size: allow-keywords;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Aparecer al bajar: el componente Reveal cambia data-shown a "true" cuando el bloque entra en
+   pantalla (IntersectionObserver). Mientras no se ve, las animaciones de adentro esperan pausadas. */
+.reveal {
+  transition: opacity 700ms var(--ease-out-strong), transform 700ms var(--ease-out-strong),
+    filter 700ms var(--ease-out-strong);
+  transition-delay: var(--d, 0ms);
+}
+.reveal[data-shown="false"] {
+  opacity: 0;
+  transform: translateY(18px);
+  filter: blur(4px);
+}
+.reveal[data-shown="false"] * {
+  animation-play-state: paused;
+}
+
+/* Línea de tiempo de "Cómo funciona": cada tramo se dibuja de arriba hacia abajo */
+@keyframes line-draw {
+  from { transform: scaleY(0); }
+}
+.step-line {
+  transform-origin: top;
+  animation: line-draw 600ms var(--ease-out-strong) both;
+  animation-delay: calc(var(--i, 0) * 140ms + 250ms);
+}
+
+/* Anillos de "radar" detrás del celular: representan el aviso a los mecánicos cercanos */
+@keyframes radar {
+  from { transform: scale(0.55); opacity: 0.75; }
+  to { transform: scale(1.45); opacity: 0; }
+}
+.radar-ring {
+  animation: radar 3.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Cambio de tema con un círculo que se abre desde el botón (View Transitions API).
+   El navegador saca una "foto" de la página antes y después; aquí se apaga su fundido por
+   defecto porque el círculo lo anima LandingPage.tsx. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Quien pidió "reducir movimiento" en su teléfono no ve animaciones */
+@media (prefers-reduced-motion: reduce) {
+  .landing-enter,
+  .landing-swap > *,
+  .live-dot,
+  .step-line {
+    animation: none;
+  }
+  .radar-ring {
+    animation: none;
+    opacity: 0.25;
+  }
+  .reveal,
+  .reveal[data-shown="false"] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+  .press:active {
+    transform: none;
+  }
+  .faq::details-content {
+    transition: none;
+  }
 }

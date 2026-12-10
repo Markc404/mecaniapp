@@ -56,6 +56,8 @@ export default function AuthShell({ children }: { children: ReactNode }) {
       )}
 
       <footer className="text-center text-xs text-slate-500">
+        <Link to="/" className="underline">Qué es MecaniApp</Link>
+        {' · '}
         <Link to="/privacidad" className="underline">Política de privacidad</Link>
         {' · '}
         <Link to="/terminos" className="underline">Términos de uso</Link>

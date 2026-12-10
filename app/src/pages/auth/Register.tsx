@@ -2,7 +2,7 @@
 // Los datos del perfil (nombre, celular, rol) viajan en options.data de signUp;
 // el trigger handle_new_user de la base de datos crea la fila en la tabla profiles.
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import { useAuth, type SignUpRole } from '../../context/AuthContext'
 import AuthShell from './AuthShell'
@@ -17,7 +17,9 @@ const MIN_PASSWORD_LENGTH = 6 // mínimo por defecto de Supabase Auth
 
 export default function Register() {
   const { signUp } = useAuth()
-  const [role, setRole] = useState<SignUpRole>('client')
+  // Desde la página de inicio, "Soy mecánico" llega con ?rol=mecanico y deja elegido Mecánico.
+  const [params] = useSearchParams()
+  const [role, setRole] = useState<SignUpRole>(params.get('rol') === 'mecanico' ? 'mechanic' : 'client')
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
